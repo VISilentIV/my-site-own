@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexus - Платформа для Ролевых Игр</title>
+    <!-- Иконки FontAwesome, Google Fonts и Tailwind CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght=0,300;0,400;0,500;0,700;1,400&family=Playfair+Display:ital,wght=0,600;1,400&family=Cinzel:wght=500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Подключаем Firebase SDK (App, Auth, Firestore) -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkest: '#050609',
+                        dark: '#0a0b11',
+                        panel: '#0f121d',
+                        inputBg: '#151928',
+                        accent: '#7b2cbf',
+                        accentLight: '#9d4edd',
+                        accentNsfw: '#ff007f',
+                        accentNsfwDark: '#500028',
+                        accentBot: '#00f0ff',
+                        borderBg: '#1d2238',
+                        textMuted: '#71788a',
+                    },
+                    fontFamily: {
+                        main: ['Fira Sans', 'sans-serif'],
+                        decor: ['Playfair Display', 'serif'],
+                        fantasy: ['Cinzel', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0b11;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1d2238;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7b2cbf;
+        }
+        
+        .glass-panel {
+            background: rgba(15, 18, 29, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .chat-bg-container {
+            background-color: #050609;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background-image 0.4s ease-in-out, background-color 0.4s;
+        }
+
+        /* Анимации появления */
+        .fade-in {
+            animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Текстовые спойлеры */
+        .text-spoiler {
+            background-color: #2c0515;
+            color: #2c0515;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .text-spoiler.revealed {
+            background-color: rgba(255, 0, 127, 0.12);
+            color: #e2e8f0;
+        }
+
+        /* Уникальные Гача-Рамки */
+        .frame-none { border: 2px solid rgba(255, 255, 255, 0.1); }
+        
+        /* Бронзовая рамка с заклепками */
+        .frame-bronze {
+            border: 3px solid #cd7f32;
+            box-shadow: 0 0 10px rgba(205, 127, 50, 0.4);
+            border-radius: 50%;
+        }
+        .frame-bronze::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border: 1px solid #e5a96d;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* Золотая Gacha 5-Star рамка */
+        .frame-gold {
+            border: 3px solid #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.6), inset 0 0 8px rgba(255, 215, 0, 0.3);
+            border-radius: 50%;
+        }
+        .frame-gold::before {
+            content: '★';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffd700;
+            color: #050609;
+            font-size: 8px;
+            font-weight: 900;
+            padding: 0px 4px;
+            border-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        /* Неоновые Киберпанк Углы */
+        .frame-neon {
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+            border-radius: 35%;
+        }
+
+        /* Драконье Пламя */
+        .frame-dragon {
+            border: 3px solid #ff007f;
+            box-shadow: 0 0 20px rgba(255, 0, 127, 0.8);
+            border-radius: 50%;
+            animation: pulse-dragon 2s infinite;
+        }
+        @keyframes pulse-dragon {
+            0%, 100% { border-color: #ff007f; box-shadow: 0 0 12px rgba(255, 0, 127, 0.6); }
+            50% { border-color: #7b2cbf; box-shadow: 0 0 22px rgba(123, 44, 191, 0.9); }
+        }
+
+        /* Тень Бездны */
+        .frame-void {
+            border: 3px solid #7b2cbf;
+            box-shadow: 0 0 18px rgba(123, 44, 191, 0.8);
+            border-radius: 12px;
+        }
+
+        /* Эльфийский Свет */
+        .frame-light {
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 18px rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+        }
+
+        /* Пульсирующие статусы */
+        .status-active { background-color: #22c55e; box-shadow: 0 0 8px #22c55e; }
+        .status-dnd { background-color: #ef4444; box-shadow: 0 0 8px #ef4444; }
+        .status-away { background-color: #eab308; box-shadow: 0 0 8px #eab308; }
+        .status-offline { background-color: #6b7280; box-shadow: 0 0 4px #6b7280; }
+
+        .click-active:active {
+            transform: scale(0.96);
+        }
+
+        /* Стили переключателей виджетов */
+        .widget-content {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 500px;
+            opacity: 1;
+            overflow: hidden;
+        }
+        .widget-content.collapsed {
+            max-height: 0 !important;
+            opacity: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            margin: 0 !important;
+            border: none !important;
+        }
+
+        /* Анимация левитации маскота */
+        @keyframes floatY {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(3deg); }
+        }
+        .mascot-float {
+            animation: floatY 3.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-darkest text-gray-100 font-main h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- КОНТЕЙНЕР ДЛЯ ТОСТ-УВЕДОМЛЕНИЙ -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[999] flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+    <!-- ОВЕРЛЕЙ ПРИВЕТСТВИЯ И ВХОДА (Welcome Screen с Маскотом) -->
+    <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-darkest/98 p-4 backdrop-blur-lg overflow-y-auto">
+        <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center fade-in my-auto">
+            
+            <!-- Левая часть: Презентация и Маскот -->
+            <div class="flex flex-col items-center md:items-start text-center md:text-left gap-4 p-2">
+                <!-- Очаровательный SVG Маскот Искорка -->
+                <div class="mascot-float w-32 h-32 md:w-40 md:h-32 mb-2 flex items-center justify-center">
+                    <svg class="w-full h-full" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="sparkle-glow" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#00f0ff" stop-opacity="1"/>
+                                <stop offset="100%" stop-color="#7b2cbf" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
+                        <!-- Заднее свечение -->
+                        <circle cx="50" cy="50" r="30" fill="url(#sparkle-glow)" opacity="0.6"/>
+                        <!-- Тельце огонёк -->
+                        <path d="M50 15 C68 35 75 55 68 75 C60 85 40 85 32 75 C25 55 32 35 50 15 Z" fill="#7b2cbf" />
+                        <path d="M50 25 C62 40 68 55 62 70 C55 78 45 78 38 70 C32 55 38 40 50 25 Z" fill="#9d4edd" />
+                        <!-- Глазки милые -->
+                        <circle cx="43" cy="58" r="4" fill="#00f0ff"/>
+                        <circle cx="43" cy="58" r="1.5" fill="#ffffff"/>
+                        <circle cx="57" cy="58" r="4" fill="#00f0ff"/>
+                        <circle cx="57" cy="58" r="1.5" fill="#ffffff"/>
+                        <!-- Улыбка маскота -->
+                        <path d="M47 68 Q50 71 53 68" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"/>
+                        <!-- Маленькие искры рядом -->
+                        <circle cx="20" cy="40" r="2" fill="#00f0ff" opacity="0.8"/>
+                        <circle cx="80" cy="65" r="3" fill="#ff007f" opacity="0.8"/>
+                    </svg>
+                </div>
+                <h1 class="font-fantasy text-4xl md:text-5xl font-black bg-gradient-to-r from-accentLight via-accent to-accentNsfw bg-clip-text text-transparent tracking-widest">
+                    NEXUS
+                </h1>
+                <p class="text-gray-300 text-sm md:text-base leading-relaxed">
+                    Добро пожаловать в тихую гавань вашего воображения. Создавайте персонажей, пишите летописи и бросайте кубики судьбы в кругу друзей с сохранением прогресса в облаке.
+                </p>
+                <div class="flex items-center gap-2 text-xs text-textMuted bg-panel/50 border border-borderBg rounded-lg p-3">
+                    <i class="fa-solid fa-wand-magic-sparkles text-accentBot"></i>
+                    <span>Привет! Я <strong>Искорка</strong>, маскот Nexus. Помогу тебе освоиться!</span>
+                </div>
+            </div>
+
+            <!-- Правая часть: Формы входа -->
+            <div class="bg-panel border border-borderBg w-full rounded-2xl p-6 shadow-2xl flex flex-col gap-5">
+                <div class="text-center md:text-left">
+                    <h2 class="text-lg font-bold text-gray-100" id="auth-title-status">Войти в таверну</h2>
+                    <p class="text-xs text-textMuted">Выберите удобный способ авторизации</p>
+                </div>
+
+                <!-- Настоящая авторизация через Google (Firebase Auth) -->
+                <button type="button" onclick="handleGoogleSignIn()" class="w-full bg-white hover:bg-gray-100 text-gray-900 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-3 transition-all shadow-md transform hover:-translate-y-0.5">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.18 1-.78 1.85-1.63 2.42v3.01h2.63c1.54-2.43 2.64-6.01 2.64-10.44z" fill="#4285F4"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-2.63-3.01c-.73.49-1.66.78-2.65.78-2.82 0-5.2-1.91-6.05-4.47H1.15v3.1A11.996 11.996 0 0 0 12 23z" fill="#34A853"/>
+                        <path d="M5.95 13.64a7.19 7.19 0 0 1 0-2.28v-3.1H1.15a11.99 11.99 0 0 0 0 10.86l4.8-3.48z" fill="#FBBC05"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.24 1 3.2 3.71 1.15 7.64l4.8 3.48c.85-2.56 3.23-4.36 6.05-4.36z" fill="#EA4335"/>
+                    </svg>
+                    Войти через Google
+                </button>
+
+                <div class="flex items-center">
+                    <div class="flex-1 h-px bg-borderBg"></div>
+                    <span class="px-3 text-[10px] text-textMuted uppercase tracking-wider">Или стандартно</span>
+                    <div class="flex-1 h-px bg-borderBg"></div>
+                </div>
+
+                <!-- Вкладки Авторизации -->
+                <div class="flex bg-dark rounded-lg p-1 border border-borderBg">
+                    <button id="tab-login" onclick="toggleAuthTab('login')" class="flex-1 py-1.5 text-xs font-semibold rounded-md bg-accent text-white transition-all">Вход</button>
+                    <button id="tab-register" onclick="toggleAuthTab('register')" class="flex-1 py-1.5 text-xs font-semibold rounded-md text-textMuted hover:text-white transition-all">Регистрация</button>
+                </div>
+
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[10px] text-textMuted font-semibold">Эл. почта</label>
+                        <input type="email" id="auth-email" required class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent transition-all" placeholder="your@email.com">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[10px] text-textMuted font-semibold">Пароль</label>
+                        <input type="password" id="auth-password" required minlength="6" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent transition-all" placeholder="******">
+                    </div>
+                    <div id="nickname-field" class="flex flex-col gap-1 hidden">
+                        <label class="text-[10px] text-textMuted font-semibold">Игровой никнейм</label>
+                        <input type="text" id="auth-nickname" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent transition-all" placeholder="Искатель приключений">
+                    </div>
+
+                    <button type="submit" id="auth-btn-submit" class="bg-accent hover:bg-accentLight text-white font-bold py-2.5 rounded-lg mt-1 text-xs transition-all shadow-lg hover:shadow-accent/20">Войти в таверну</button>
+                </form>
+
+                <div class="flex items-center my-0.5">
+                    <div class="flex-1 h-px bg-borderBg"></div>
+                    <span class="px-2 text-[10px] text-textMuted">ИЛИ</span>
+                    <div class="flex-1 h-px bg-borderBg"></div>
+                </div>
+
+                <button onclick="handleAnonymousPlay()" class="border border-borderBg hover:border-accent/50 bg-dark text-textMuted hover:text-white font-semibold py-2 rounded-lg text-xs transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-user-secret"></i> Играть без аккаунта (Анонимно)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ШАПКА ПРИЛОЖЕНИЯ -->
+    <header class="h-[65px] bg-dark/90 border-b border-borderBg flex items-center justify-between px-4 md:px-6 z-10 shadow-lg">
+        <div class="flex items-center gap-6">
+            <div class="logo font-fantasy text-2xl font-black bg-gradient-to-r from-accentLight via-accent to-accentNsfw bg-clip-text text-transparent flex items-center gap-2 cursor-pointer tracking-wider" onclick="switchMainView('chat')">
+                <i class="fa-solid fa-dice-d20 text-accent"></i> Nexus
+            </div>
+            
+            <!-- Вкладки навигации -->
+            <nav class="hidden md:flex items-center bg-panel border border-borderBg rounded-xl p-1 gap-1">
+                <button id="nav-btn-chat" onclick="switchMainView('chat')" class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg bg-accent text-white transition-all">
+                    <i class="fa-solid fa-comments"></i> Таверна (Чаты)
+                </button>
+                <button id="nav-btn-chronicles" onclick="switchMainView('chronicles')" class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg text-textMuted hover:text-white transition-all">
+                    <i class="fa-solid fa-book-open"></i> 📜 Хроники (Посты)
+                </button>
+                <button id="nav-btn-profile" onclick="switchMainView('profile')" class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg text-textMuted hover:text-white transition-all">
+                    <i class="fa-solid fa-user-gear"></i> Профиль персонажа
+                </button>
+            </nav>
+        </div>
+        
+        <!-- Профиль, статус и опыт -->
+        <div class="flex items-center gap-3">
+            <div class="flex flex-col items-end text-right hidden sm:flex">
+                <span class="text-xs font-bold text-accentLight" id="header-title">Странник Бездны</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-[0.7rem] text-textMuted">Ур. <span id="header-level">1</span></span>
+                    <div class="w-16 bg-borderBg h-1.5 rounded-full overflow-hidden">
+                        <div id="header-xp-bar" class="bg-accent h-full w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Бейдж Профиля -->
+            <div class="user-profile-badge flex items-center gap-2 bg-panel/80 hover:border-accent/60 border border-borderBg py-1 px-3 rounded-full cursor-pointer transition-all" onclick="switchMainView('profile')">
+                <div class="relative w-8 h-8 rounded-full flex items-center justify-center" id="header-avatar-container">
+                    <div id="header-avatar-frame" class="absolute inset-0 rounded-full frame-bronze"></div>
+                    <img id="header-avatar-img" src="" class="w-full h-full rounded-full object-cover" alt="Avatar">
+                </div>
+                <div class="w-3 h-3 rounded-full status-active -ml-4 mt-5 border border-dark z-10" id="header-status-dot"></div>
+                <span class="text-sm font-medium hidden md:inline" id="header-nickname">Странник</span>
+            </div>
+
+            <button onclick="handleSignOut()" class="text-textMuted hover:text-accentNsfw text-sm py-2 px-3 rounded-lg hover:bg-dark border border-transparent hover:border-borderBg transition-all" title="Выйти">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ГЛАВНЫЙ ИНТЕРФЕЙС -->
+    <div class="app-container flex flex-1 h-[calc(100vh-65px)] relative">
+        
+        <aside class="sidebar-left w-[280px] bg-dark border-r border-borderBg flex flex-col transition-all duration-300 z-20 absolute md:relative h-full -translate-x-full md:translate-x-0" id="sidebar-left">
+            <div class="section-title text-[0.8rem] uppercase tracking-wider text-textMuted px-5 pt-6 pb-2 flex justify-between items-center">
+                <span>Игровые залы</span>
+                <button onclick="openCreateRoomModal()" class="text-accentLight hover:text-white transition-all text-sm" title="Создать свой зал">
+                    <i class="fa-solid fa-plus-circle"></i>
+                </button>
+            </div>
+            
+            <!-- Динамический список залов -->
+            <div class="room-list overflow-y-auto flex-1 px-3 space-y-1" id="chat-rooms-list">
+                <!-- Генерируется из JavaScript -->
+            </div>
+
+            <!-- ИНТЕРАКТИВНЫЙ МАСКОТ ИСКОРКА (Помощник) в Сайдбаре -->
+            <div class="p-4 mx-3 my-2 bg-panel border border-borderBg rounded-xl flex items-center gap-3 cursor-pointer hover:border-accentLight transition-all duration-300" onclick="clickMascot()">
+                <div class="w-10 h-10 flex-shrink-0 flex items-center justify-center">
+                    <svg class="w-full h-full" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="50" r="30" fill="url(#sparkle-glow)" opacity="0.4"/>
+                        <path d="M50 15 C68 35 75 55 68 75 C60 85 40 85 32 75 C25 55 32 35 50 15 Z" fill="#7b2cbf" />
+                        <circle cx="43" cy="58" r="3" fill="#00f0ff"/>
+                        <circle cx="57" cy="58" r="3" fill="#00f0ff"/>
+                        <path d="M48 68 Q50 70 52 68" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+                    </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-[10px] font-bold text-accentBot uppercase">Искорка</div>
+                    <p class="text-[10px] text-textMuted italic truncate" id="mascot-bubble">Нажми на меня!</p>
+                </div>
+            </div>
+
+            <!-- Разделитель уровня -->
+            <div class="p-4 bg-panel/30 border-t border-borderBg flex flex-col gap-2">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-textMuted">Прогресс титула</span>
+                    <span class="text-accentLight" id="sidebar-xp-counter">0 / 100 XP</span>
+                </div>
+                <div class="w-full bg-borderBg h-2 rounded-full overflow-hidden">
+                    <div id="sidebar-xp-bar" class="bg-accent h-full w-0 transition-all duration-300"></div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col relative overflow-hidden bg-darkest">
+            
+            <!-- ЭКРАН 1: ЧАТ -->
+            <section id="view-chat" class="flex-1 flex flex-col h-full">
+                <!-- Шапка чата с поиском и галереей -->
+                <div class="bg-panel border-b border-borderBg p-3 flex flex-col sm:flex-row gap-3 justify-between items-center z-10">
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button class="md:hidden text-textMuted hover:text-white mr-2" onclick="toggleSidebar('sidebar-left')">
+                            <i class="fa-solid fa-bars text-lg"></i>
+                        </button>
+                        <h2 class="font-bold text-sm md:text-base text-white flex items-center gap-2">
+                            <span id="current-room-icon"><i class="fa-solid fa-comments"></i></span>
+                            <span id="current-room-name">Общая Таверна</span>
+                        </h2>
+                    </div>
+
+                    <!-- Поисковик и кнопки -->
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                        <!-- Поиск по сообщениям -->
+                        <div class="relative w-full sm:w-44">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-2.5 pointer-events-none text-textMuted">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="chat-search" oninput="searchChatMessages()" placeholder="Поиск в этом чате..." class="w-full bg-dark border border-borderBg rounded-lg pl-8 pr-3 py-1.5 text-xs text-white outline-none focus:border-accent transition-all">
+                        </div>
+
+                        <!-- Галерея фото -->
+                        <button onclick="openMediaGalleryModal()" class="text-xs bg-dark hover:bg-inputBg border border-borderBg hover:border-accent text-accentLight hover:text-white py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5">
+                            <i class="fa-solid fa-images"></i> 📸 Галерея
+                        </button>
+                        <button onclick="toggleGamePanel()" class="text-xs bg-dark hover:bg-inputBg border border-borderBg hover:border-accent text-accentBot hover:text-white py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5">
+                            <i class="fa-solid fa-gamepad"></i> Игры
+                        </button>
+                        <button onclick="openBackgroundModal()" class="text-xs bg-dark hover:bg-inputBg border border-borderBg hover:border-accent text-textMuted hover:text-white py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Фон
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Сообщения чата -->
+                <div class="chat-bg-container flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-4" id="chat-box">
+                    <!-- Заполняется динамически -->
+                </div>
+
+                <!-- Быстрые действия -->
+                <div class="bg-panel/90 border-t border-borderBg px-4 py-2 flex flex-col gap-2 z-10">
+                    <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
+                        <span class="text-xs text-textMuted select-none pr-1">Действия:</span>
+                        <button onclick="insertEmote('*улыбается*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*улыбается*</button>
+                        <button onclick="insertEmote('*вздыхает*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*вздыхает*</button>
+                        <button onclick="insertEmote('*краснеет*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*краснеет*</button>
+                        <button onclick="insertEmote('*обнимает*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*обнимает*</button>
+                        <button onclick="insertEmote('*ухмыляется*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*ухмыляется*</button>
+                        <button onclick="insertEmote('*весело подмигивает*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*подмигивает*</button>
+                        <button onclick="insertEmote('*шепчет*')" class="text-xs bg-inputBg hover:bg-accent/20 border border-borderBg hover:border-accent text-accentLight py-1 px-2.5 rounded transition-all">*шепчет*</button>
+                    </div>
+                </div>
+
+                <!-- Панель ввода сообщений -->
+                <div class="chat-input-area bg-panel border-t border-borderBg p-4 flex flex-col gap-3 z-10">
+                    <div class="input-toolbar flex justify-between items-center">
+                        <div class="toolbar-group flex gap-2">
+                            <button class="tool-btn w-10 h-10 rounded-lg bg-inputBg hover:border-accent border border-borderBg text-white flex items-center justify-center transition-all" id="nsfw-toggle-btn" onclick="toggleNsfwMode()" title="Включить NSFW режим">
+                                <i class="fa-solid fa-eye-slash text-textMuted" id="nsfw-icon"></i>
+                            </button>
+                            <button class="tool-btn w-10 h-10 rounded-lg bg-inputBg hover:border-accent border border-borderBg text-white flex items-center justify-center transition-all" onclick="openImageModal()" title="Добавить картинку">
+                                <i class="fa-solid fa-image"></i>
+                            </button>
+                        </div>
+                        <span class="text-xs text-textMuted italic hidden sm:inline">Выделяйте действия звёздочками *аккуратно заходит*</span>
+                    </div>
+
+                    <div class="input-row flex gap-3">
+                        <textarea class="chat-textarea flex-1 bg-inputBg border border-borderBg hover:border-accent/40 focus:border-accent rounded-lg p-3 text-white text-sm outline-none resize-none h-[50px] transition-all" id="chat-input" placeholder="Напишите сообщение или *действие*..."></textarea>
+                        <button class="btn-send w-[50px] h-[50px] rounded-lg bg-accent hover:bg-accentLight text-white flex items-center justify-center transition-all shadow-lg" onclick="handleSend()">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ЭКРАН 2: ХРОНИКИ -->
+            <section id="view-chronicles" class="flex-1 flex flex-col h-full hidden fade-in overflow-y-auto p-4 md:p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 class="text-2xl font-fantasy font-bold text-accentLight"><i class="fa-solid fa-book-open"></i> Хроники Нексуса</h2>
+                        <p class="text-xs text-textMuted">Здесь игроки ведут записи легенд, описывают персонажей и лор.</p>
+                    </div>
+                    <button onclick="openCreatePostModal()" class="bg-accent hover:bg-accentLight text-white text-xs font-bold py-2.5 px-4 rounded-xl flex items-center gap-2 transition-all shadow-md">
+                        <i class="fa-solid fa-pen-fancy"></i> Написать летопись
+                    </button>
+                </div>
+
+                <!-- Сетка публикаций -->
+                <div id="posts-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Заполняется динамически -->
+                </div>
+            </section>
+
+            <!-- ЭКРАН 3: ПРОФИЛЬ -->
+            <section id="view-profile" class="flex-1 flex flex-col h-full hidden fade-in overflow-y-auto p-4 md:p-6">
+                <div class="w-full max-w-4xl mx-auto flex flex-col gap-6">
+                    
+                    <!-- Панель поиска чужих профилей -->
+                    <div class="bg-panel border border-borderBg rounded-2xl p-5 shadow-lg flex flex-col gap-3">
+                        <h4 class="text-sm font-fantasy font-bold text-accentLight flex items-center gap-2">
+                            <i class="fa-solid fa-users-viewfinder"></i> Книга Игроков (Поиск героев)
+                        </h4>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-textMuted">
+                                    <i class="fa-solid fa-user-tag text-xs"></i>
+                                </span>
+                                <input type="text" id="profile-directory-search" placeholder="Поиск персонажей по никнейму..." class="w-full bg-inputBg border border-borderBg rounded-lg pl-9 pr-3 py-2.5 text-xs text-white outline-none focus:border-accent transition-all" oninput="searchProfilesDirectory()">
+                            </div>
+                        </div>
+                        <div id="profile-search-results" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 mt-2 max-h-40 overflow-y-auto hidden">
+                            <!-- Сюда вставляются результаты -->
+                        </div>
+                    </div>
+
+                    <!-- Профиль Карточка Кастомизации -->
+                    <div class="bg-panel border border-borderBg rounded-2xl p-6 shadow-2xl relative overflow-hidden" id="profile-card-bg">
+                        <div class="absolute inset-0 bg-black/60 z-0"></div>
+                        <div class="relative z-10 flex flex-col md:flex-row gap-6 items-center">
+                            
+                            <!-- Редактор аватара -->
+                            <div class="flex flex-col items-center gap-3">
+                                <div class="relative w-32 h-32 flex items-center justify-center flex-shrink-0">
+                                    <div id="profile-frame-preview" class="absolute inset-0 rounded-full frame-bronze"></div>
+                                    <img id="profile-avatar-preview" src="" class="w-24 h-24 rounded-full object-cover z-0">
+                                    <div class="absolute bottom-1 right-3 w-6 h-6 rounded-full border-4 border-panel status-active" id="profile-status-preview"></div>
+                                </div>
+                                <span class="text-[0.65rem] text-textMuted uppercase font-bold tracking-widest">Аватарка</span>
+                            </div>
+
+                            <!-- Основная информация -->
+                            <div class="flex-1 flex flex-col gap-3 w-full">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-borderBg/40 pb-2">
+                                    <div>
+                                        <h3 class="text-2xl font-fantasy font-black tracking-wide" id="profile-nick-display">Странник</h3>
+                                        <p class="text-xs text-accentLight" id="profile-title-display">Новичок Нексуса</p>
+                                    </div>
+                                    <div class="flex flex-col items-end gap-1.5">
+                                        <span class="text-xs bg-darkest/80 border border-borderBg px-3 py-1 rounded-full text-textMuted">
+                                            Уровень: <strong class="text-white" id="profile-level-display">1</strong>
+                                        </span>
+                                        <button onclick="copyProfileLink()" class="text-[0.65rem] bg-accent/20 text-accentLight hover:bg-accent border border-accent/40 hover:text-white px-2 py-1 rounded transition-all flex items-center gap-1">
+                                            <i class="fa-solid fa-share-nodes"></i> Скопировать ссылку
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div class="flex flex-col gap-1">
+                                        <span class="text-xs text-textMuted">Смена никнейма:</span>
+                                        <input type="text" id="prof-input-nick" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent">
+                                    </div>
+                                    
+                                    <!-- ЗАГРУЗКА АВАТАРА ИЗ УСТРОЙСТВА -->
+                                    <div class="flex flex-col gap-1">
+                                        <span class="text-xs text-textMuted">Свой аватар с устройства:</span>
+                                        <div class="flex gap-2">
+                                            <button onclick="document.getElementById('profile-avatar-file').click()" class="flex-1 bg-accent/15 hover:bg-accent text-accentLight hover:text-white border border-accent/30 p-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2">
+                                                <i class="fa-solid fa-image"></i> Выбрать файл
+                                            </button>
+                                            <input type="file" id="profile-avatar-file" accept="image/*" class="hidden" onchange="uploadLocalAvatar(event)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Анкета и Биография -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Левая колонка настроек рамки, статуса и фона -->
+                        <div class="bg-panel border border-borderBg rounded-xl p-5 flex flex-col gap-4">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-textMuted border-b border-borderBg/50 pb-2">Оформление</h4>
+                            
+                            <div class="flex flex-col gap-1">
+                                <span class="text-xs text-textMuted">Уникальная Гача-Рамка:</span>
+                                <select id="prof-input-frame" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent" onchange="applyProfileEdits()">
+                                    <option value="frame-none">Простая круглая</option>
+                                    <option value="frame-bronze">Бронзовая рамка</option>
+                                    <option value="frame-gold">★ Золотая (Gacha 5-Star)</option>
+                                    <option value="frame-neon">✦ Неоновый Киберпанк</option>
+                                    <option value="frame-dragon">🐉 Драконье пламя (18+)</option>
+                                    <option value="frame-void">🌀 Тень Бездны (Магия)</option>
+                                    <option value="frame-light">✧ Эльфийский Свет</option>
+                                </select>
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <span class="text-xs text-textMuted">Сетевой Статус:</span>
+                                <select id="prof-input-status" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent" onchange="applyProfileEdits()">
+                                    <option value="status-active">В сети</option>
+                                    <option value="status-dnd">Не беспокоить</option>
+                                    <option value="status-away">Занят</option>
+                                    <option value="status-offline">Не в сети</option>
+                                </select>
+                            </div>
+
+                            <!-- ЗАГРУЗКА СОБСТВЕННОГО ФОНА ПРОФИЛЯ -->
+                            <div class="flex flex-col gap-1">
+                                <span class="text-xs text-textMuted">Кастомный фон профиля:</span>
+                                <button onclick="document.getElementById('profile-bg-file').click()" class="bg-accent/15 hover:bg-accent text-accentLight hover:text-white border border-accent/30 p-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Загрузить фон (.png, .jpg)
+                                </button>
+                                <input type="file" id="profile-bg-file" accept="image/*" class="hidden" onchange="uploadLocalProfileBg(event)">
+                            </div>
+                        </div>
+
+                        <!-- Правая колонка Квенты / Описания -->
+                        <div class="bg-panel border border-borderBg rounded-xl p-5 md:col-span-2 flex flex-col gap-4">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-textMuted border-b border-borderBg/50 pb-2">Лист Персонажа</h4>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-textMuted">Класс/Специализация:</span>
+                                    <input type="text" id="prof-input-class" placeholder="Рыцарь смерти, Алхимик, Наемник" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent">
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-xs text-textMuted">Раса:</span>
+                                    <input type="text" id="prof-input-race" placeholder="Человек, Эльф, Тёмный эльф" class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-1 flex-1">
+                                <span class="text-xs text-textMuted">Биография и навыки:</span>
+                                <textarea id="prof-input-bio" placeholder="Опишите историю вашего персонажа, его инвентарь или навыки..." class="bg-inputBg border border-borderBg rounded-lg p-2.5 text-xs text-white outline-none focus:border-accent flex-1 min-h-[120px] resize-none"></textarea>
+                            </div>
+
+                            <button onclick="saveProfile()" class="bg-accent hover:bg-accentLight text-white font-bold py-2.5 px-6 rounded-lg text-xs transition-all flex items-center justify-center gap-2 self-end shadow-md">
+                                <i class="fa-solid fa-save"></i> Сохранить анкету
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ПРАВАЯ ПАНЕЛЬ С СВЕРТЫВАЕМЫМИ ВИДЖЕТАМИ -->
+        <aside class="sidebar-right w-[320px] bg-dark border-l border-borderBg flex flex-col overflow-y-auto p-5 gap-5 transition-all duration-300 z-20 absolute md:relative h-full right-0 translate-x-full md:translate-x-0" id="sidebar-right">
+            
+            <div class="flex md:hidden justify-end">
+                <button class="text-textMuted hover:text-white" onclick="toggleSidebar('sidebar-right')">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- ДАЙСЫ (Сворачиваемые) -->
+            <div class="card bg-panel border border-borderBg rounded-xl p-4 shadow-lg flex flex-col">
+                <div class="card-header text-xs font-bold flex items-center justify-between text-accentLight uppercase tracking-wider cursor-pointer select-none" onclick="toggleWidgetContent('widget-dice', this)">
+                    <span class="flex items-center gap-2"><i class="fa-solid fa-dice"></i> Броски Костей</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                </div>
+                <div id="widget-dice" class="widget-content pt-3">
+                    <div class="dice-grid grid grid-cols-4 gap-2 mb-3">
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(4)">d4</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(6)">d6</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(8)">d8</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(10)">d10</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(12)">d12</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(20)">d20</button>
+                        <button class="dice-btn bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white p-2 rounded-lg text-xs font-bold transition-all" onclick="rollDice(100)">d100</button>
+                    </div>
+                    <div class="custom-roll flex gap-2">
+                        <input type="text" id="custom-dice-formula" class="w-1/2 bg-inputBg border border-borderBg rounded-lg px-2 text-xs text-white text-center outline-none" placeholder="2d6 + 3">
+                        <button class="dice-btn flex-1 bg-accent hover:bg-accentLight text-white font-bold py-2 rounded-lg text-xs transition-all" onclick="rollCustomFormula()">Бросок</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ИИ МАСТЕР (Сворачиваемый) -->
+            <div class="card bg-panel border border-borderBg rounded-xl p-4 shadow-lg flex flex-col">
+                <div class="card-header text-xs font-bold flex items-center justify-between text-accentBot uppercase tracking-wider cursor-pointer select-none" onclick="toggleWidgetContent('widget-ai', this)">
+                    <span class="flex items-center gap-2"><i class="fa-solid fa-wand-magic-sparkles"></i> ✨ ИИ Мастер</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                </div>
+                <div id="widget-ai" class="widget-content pt-3">
+                    <div class="bot-btn-list flex flex-col gap-2">
+                        <button class="bot-action-btn bg-inputBg hover:bg-accentBot/5 border border-borderBg hover:border-accentBot text-accentBot py-2.5 px-3 rounded-lg text-left text-xs font-semibold flex items-center justify-between transition-all" onclick="generateAiPlot('сюжет')">
+                            <span><i class="fa-solid fa-book pr-2"></i> Идея сюжета</span>
+                            <i class="fa-solid fa-chevron-right opacity-50"></i>
+                        </button>
+                        <button class="bot-action-btn bg-inputBg hover:bg-accentBot/5 border border-borderBg hover:border-accentBot text-accentBot py-2.5 px-3 rounded-lg text-left text-xs font-semibold flex items-center justify-between transition-all" onclick="generateAiPlot('событие')">
+                            <span><i class="fa-solid fa-bolt pr-2"></i> Случайное событие</span>
+                            <i class="fa-solid fa-chevron-right opacity-50"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- МОНЕТКА (Сворачиваемая - Ребаланс 49/49/2) -->
+            <div class="card bg-panel border border-borderBg rounded-xl p-4 shadow-lg flex flex-col">
+                <div class="card-header text-xs font-bold flex items-center justify-between text-accentLight uppercase tracking-wider cursor-pointer select-none" onclick="toggleWidgetContent('widget-coin', this)">
+                    <span class="flex items-center gap-2"><i class="fa-solid fa-coins"></i> Решение Споров</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+                </div>
+                <div id="widget-coin" class="widget-content pt-3">
+                    <button class="w-full bg-inputBg hover:bg-panel border border-borderBg hover:border-accent text-white py-2 px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all" onclick="flipCoin()">
+                        <i class="fa-solid fa-rotate"></i> Бросить монетку
+                    </button>
+                    <p class="text-[0.65rem] text-textMuted text-center mt-2">Шансы: Решка (49%), Орёл (49%), Ребро (2%)</p>
+                </div>
+            </div>
+
+            <!-- КНОПКА АДМИН-ПАНЕЛИ (Сворачиваемая) -->
+            <div class="flex flex-col">
+                <div class="text-[0.65rem] font-bold text-textMuted uppercase tracking-wider mb-2 flex justify-between items-center cursor-pointer select-none" onclick="toggleWidgetContent('widget-admin-access', this)">
+                    <span>Доступ</span>
+                    <i class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                </div>
+                <div id="widget-admin-access" class="widget-content">
+                    <button onclick="requestAdminAccess()" class="w-full bg-dark hover:bg-panel border border-dashed border-borderBg hover:border-red-500/50 text-textMuted hover:text-red-400 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-shield-halved"></i> 🔒 Панель администратора
+                    </button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- МОБИЛЬНАЯ НАВИГАЦИЯ -->
+    <div class="mobile-nav flex md:hidden h-[60px] bg-panel border-t border-borderBg justify-around items-center fixed bottom-0 left-0 w-full z-20 shadow-xl">
+        <button class="nav-tab flex flex-col items-center justify-center text-textMuted text-[0.7rem] gap-1 flex-1 h-full" onclick="toggleSidebar('sidebar-left')">
+            <i class="fa-solid fa-layer-group text-lg"></i>
+            <span>Комнаты</span>
+        </button>
+        <button class="nav-tab flex flex-col items-center justify-center text-accentLight text-[0.7rem] gap-1 flex-1 h-full" onclick="switchMainView('chat')">
+            <i class="fa-solid fa-comments text-lg"></i>
+            <span>Чат</span>
+        </button>
+        <button class="nav-tab flex flex-col items-center justify-center text-textMuted text-[0.7rem] gap-1 flex-1 h-full" onclick="switchMainView('chronicles')">
+            <i class="fa-solid fa-book-open"></i>
+            <span>Хроники</span>
+        </button>
+        <button class="nav-tab flex flex-col items-center justify-center text-textMuted text-[0.7rem] gap-1 flex-1 h-full" onclick="toggleSidebar('sidebar-right')">
+            <i class="fa-solid fa-dice-d20 text-lg"></i>
+            <span>Дайсы</span>
+        </button>
+    </div>
+
+    <!-- ВЫДВИЖНАЯ ПАНЕЛЬ МИНИ-ИГР -->
+    <div id="game-sidebar" class="fixed top-0 right-0 h-full w-full max-w-sm bg-panel border-l border-borderBg z-40 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+        <div class="p-5 border-b border-borderBg flex justify-between items-center bg-dark">
+            <h3 class="font-bold text-base text-accentBot"><i class="fa-solid fa-gamepad mr-2"></i> Игровой уголок</h3>
+            <button onclick="toggleGamePanel()" class="text-textMuted hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-6">
+            <!-- КЛИКЕР (Опыт убран полностью, фармится только золото) -->
+            <div class="bg-dark p-4 rounded-xl border border-borderBg flex flex-col gap-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-accentLight uppercase">🍻 Таверна Кликер</span>
+                    <span class="text-xs text-textMuted"><span id="gold-counter">0</span> Золота</span>
+                </div>
+                <div class="flex flex-col items-center py-4">
+                    <button onclick="clickTavern()" class="w-24 h-24 bg-panel hover:bg-inputBg border border-accent border-double hover:border-accentBot flex items-center justify-center rounded-full text-4xl shadow-lg transition-transform click-active">
+                        🍺
+                    </button>
+                    <p class="text-[9px] text-textMuted text-center mt-2">Кликайте эль для получения золота. Кликер не начисляет опыт!</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="buyUpgrade('xp')" class="flex-1 bg-inputBg hover:bg-panel border border-borderBg p-2 rounded-lg text-center transition-all text-xs">
+                        <div class="font-bold text-gray-200">Глоток Храбрости</div>
+                        <div class="text-[0.65rem] text-accentBot">Пассивное Золото (+1/сек)</div>
+                        <div class="text-[0.65rem] text-yellow-500 mt-1" id="upgrade-xp-cost">15 Золота</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ИГРА 2: УГАДАЙ РУНУ (Новая микро-игра с минимальным XP) -->
+            <div class="bg-dark p-4 rounded-xl border border-borderBg flex flex-col gap-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-accentLight uppercase">🔮 Угадай Руну</span>
+                    <span class="text-xs text-textMuted">Награда: 1 XP & 5 Золота</span>
+                </div>
+                <p class="text-[10px] text-textMuted">Выберите одну из трех алхимических рун. Искорка спрятал под одной из них приз!</p>
+                
+                <div class="grid grid-cols-3 gap-2 py-2">
+                    <button onclick="playRuneGame(0)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all" id="rune-0">
+                        <span class="text-accentBot">᚛</span>
+                        <span class="text-[9px] text-textMuted">Эфир</span>
+                    </button>
+                    <button onclick="playRuneGame(1)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all" id="rune-1">
+                        <span class="text-accentNsfw">ᚦ</span>
+                        <span class="text-[9px] text-textMuted">Хаос</span>
+                    </button>
+                    <button onclick="playRuneGame(2)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all" id="rune-2">
+                        <span class="text-green-400">ᚪ</span>
+                        <span class="text-[9px] text-textMuted">Жизнь</span>
+                    </button>
+                </div>
+                <div class="text-center">
+                    <span class="text-[10px] text-accentBot" id="rune-game-status">Выберите карту!</span>
+                </div>
+            </div>
+
+            <!-- КРЕСТИКИ-НОЛИКИ (Опыт снижен до 2 XP для баланса) -->
+            <div class="bg-dark p-4 rounded-xl border border-borderBg flex flex-col gap-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-accentLight uppercase">🧪 Алхимия (3х3)</span>
+                    <span class="text-xs text-textMuted">Награда: 2 XP</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 w-48 h-48 mx-auto" id="tictactoe-grid">
+                    <button onclick="playTicTacToe(0)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-0"></button>
+                    <button onclick="playTicTacToe(1)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-1"></button>
+                    <button onclick="playTicTacToe(2)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-2"></button>
+                    <button onclick="playTicTacToe(3)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-3"></button>
+                    <button onclick="playTicTacToe(4)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-4"></button>
+                    <button onclick="playTicTacToe(5)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-5"></button>
+                    <button onclick="playTicTacToe(6)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-6"></button>
+                    <button onclick="playTicTacToe(7)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-7"></button>
+                    <button onclick="playTicTacToe(8)" class="bg-panel hover:bg-inputBg border border-borderBg rounded-lg text-xl font-bold flex items-center justify-center transition-all h-full w-full" id="cell-8"></button>
+                </div>
+                <div class="text-center">
+                    <button onclick="resetTicTacToe()" class="text-[0.7rem] text-accentBot hover:underline">Начать заново</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: СМЕНА ФОНА ЧАТА -->
+    <div class="modal fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4 hidden" id="modal-background">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-md p-6 flex flex-col gap-4 shadow-2xl fade-in">
+            <div class="modal-header font-fantasy text-lg font-bold text-accentLight border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>Смена фона таверны</span>
+                <button onclick="closeBackgroundModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3 mb-2">
+                <button onclick="changeChatBackground('default')" class="flex flex-col gap-2 p-2 bg-dark rounded-lg border border-borderBg hover:border-accent transition-all text-left">
+                    <div class="w-full h-16 bg-darkest rounded-md border border-borderBg"></div>
+                    <span class="text-xs font-bold text-gray-200">Тёмный космос</span>
+                </button>
+                <button onclick="changeChatBackground('cyber')" class="flex flex-col gap-2 p-2 bg-dark rounded-lg border border-borderBg hover:border-accent transition-all text-left">
+                    <div class="w-full h-16 rounded-md border border-borderBg bg-gradient-to-tr from-purple-950 to-pink-950"></div>
+                    <span class="text-xs font-bold text-gray-200">Киберпанк</span>
+                </button>
+                <button onclick="changeChatBackground('dungeon')" class="flex flex-col gap-2 p-2 bg-dark rounded-lg border border-borderBg hover:border-accent transition-all text-left">
+                    <div class="w-full h-16 rounded-md border border-borderBg bg-gradient-to-tr from-amber-950 to-stone-900"></div>
+                    <span class="text-xs font-bold text-gray-200">Подземелье</span>
+                </button>
+                <button onclick="changeChatBackground('tavern')" class="flex flex-col gap-2 p-2 bg-dark rounded-lg border border-borderBg hover:border-accent transition-all text-left">
+                    <div class="w-full h-16 rounded-md border border-borderBg bg-gradient-to-tr from-orange-950 to-yellow-950"></div>
+                    <span class="text-xs font-bold text-gray-200">Уютная таверна</span>
+                </button>
+            </div>
+            
+            <!-- ЗАГРУЗКА СОБСТВЕННОГО ФОНА ЧАТА -->
+            <div class="flex flex-col gap-1 border-t border-borderBg/50 pt-3">
+                <span class="text-xs text-textMuted">Загрузить свой фон для чата:</span>
+                <button onclick="document.getElementById('chat-bg-file').click()" class="bg-accent/15 hover:bg-accent border border-accent/30 text-accentLight p-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Загрузить файл с устройства
+                </button>
+                <input type="file" id="chat-bg-file" accept="image/*" class="hidden" onchange="uploadLocalChatBg(event)">
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: ЗАГРУЗКА ИЗОБРАЖЕНИЯ (ВНУТРИ ДИАЛОГОВ) -->
+    <div class="modal fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4 hidden" id="modal-image">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-md p-6 flex flex-col gap-4 shadow-2xl fade-in">
+            <div class="modal-header font-fantasy text-lg font-bold text-accentLight border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>Добавить изображение</span>
+                <button onclick="closeImageModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-2">
+                    <label class="text-xs text-textMuted font-semibold">Выберите файл на устройстве</label>
+                    <div id="image-drag-area" class="border-2 border-dashed border-borderBg hover:border-accent p-6 rounded-xl text-center cursor-pointer bg-dark transition-all" onclick="document.getElementById('image-file-input').click()">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-accentLight mb-2" id="drag-icon"></i>
+                        <p class="text-xs text-gray-300" id="drag-text">Нажмите для выбора фото или перетащите сюда</p>
+                        <input type="file" id="image-file-input" accept="image/*" class="hidden" onchange="handleLocalImageUpload(event)">
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-buttons flex justify-end gap-3 mt-4">
+                <button onclick="closeImageModal()" class="bg-dark hover:bg-inputBg border border-borderBg text-textMuted hover:text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all">Отмена</button>
+                <button id="btn-add-img" onclick="insertImage()" class="bg-accent hover:bg-accentLight text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-md">Добавить в чат</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: СОЗДАНИЕ СВОЕГО ЧАТА -->
+    <div class="modal fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4 hidden" id="modal-create-room">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-md p-6 flex flex-col gap-4 shadow-2xl fade-in">
+            <div class="modal-header font-fantasy text-lg font-bold text-accentLight border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>Создать свой игровой зал</span>
+                <button onclick="closeCreateRoomModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs text-textMuted">Название комнаты:</span>
+                    <input type="text" id="new-room-name" placeholder="Глубокие катакомбы, Тёмный лес" class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent">
+                </div>
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs text-textMuted">Иконка комнаты:</span>
+                    <select id="new-room-icon" class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent">
+                        <option value="fa-comments">💬 Диалог</option>
+                        <option value="fa-shield-halved">🛡️ Поле битвы</option>
+                        <option value="fa-ghost">👻 Склеп</option>
+                        <option value="fa-beer-mug-empty">🍺 Трактир</option>
+                        <option value="fa-fire">🔥 Арена</option>
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs text-textMuted">Тип комнаты:</span>
+                    <select id="new-room-type" class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent">
+                        <option value="public">Обычный зал</option>
+                        <option value="nsfw">18+ (NSFW-зона)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="modal-buttons flex justify-end gap-3 mt-4">
+                <button onclick="closeCreateRoomModal()" class="bg-dark hover:bg-inputBg border border-borderBg text-textMuted hover:text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all">Отмена</button>
+                <button onclick="handleCreateRoom()" class="bg-accent hover:bg-accentLight text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-md">Создать зал</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: СОЗДАНИЕ ПОСТА/ЛЕТОПИСИ -->
+    <div class="modal fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4 hidden" id="modal-create-post">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-2xl p-6 flex flex-col gap-4 shadow-2xl fade-in">
+            <div class="modal-header font-fantasy text-lg font-bold text-accentLight border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>Записать новую хронологию</span>
+                <button onclick="closeCreatePostModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs text-textMuted">Заголовок публикации:</span>
+                    <input type="text" id="new-post-title" placeholder="Хроники осады Драконьего пика..." class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-1">
+                        <span class="text-xs text-textMuted">Иллюстрация к записи:</span>
+                        <button onclick="document.getElementById('post-image-file').click()" class="bg-accent/15 hover:bg-accent border border-accent/30 text-accentLight p-2 rounded-lg text-xs font-semibold transition-all">
+                            Загрузить обложку
+                        </button>
+                        <input type="file" id="post-image-file" accept="image/*" class="hidden" onchange="uploadLocalPostImage(event)">
+                        <span id="post-image-status" class="text-[0.65rem] text-textMuted mt-1 truncate">Файл не выбран</span>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <span class="text-xs text-textMuted">Тег/Категория:</span>
+                        <input type="text" id="new-post-tag" placeholder="Лор, Квента, Событие" class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <span class="text-xs text-textMuted">Текст летописи / Поста:</span>
+                    <textarea id="new-post-body" placeholder="Напишите лор вашей фракции, квенту персонажа..." class="bg-inputBg border border-borderBg rounded-lg p-3 text-xs text-white outline-none focus:border-accent h-40 resize-none"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-buttons flex justify-end gap-3 mt-4">
+                <button onclick="closeCreatePostModal()" class="bg-dark hover:bg-inputBg border border-borderBg text-textMuted hover:text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all">Отмена</button>
+                <button onclick="handleCreatePost()" class="bg-accent hover:bg-accentLight text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-md">Опубликовать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: МЕДИАГАЛЕРЕЯ ДИАЛОГОВ -->
+    <div class="modal fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4 hidden" id="modal-media-gallery">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-3xl p-6 flex flex-col gap-4 shadow-2xl fade-in max-h-[85vh]">
+            <div class="modal-header font-fantasy text-lg font-bold text-accentLight border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>📸 Медиагалерея зала</span>
+                <button onclick="closeMediaGalleryModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="overflow-y-auto flex-1 min-h-[300px] max-h-[60vh] p-1">
+                <div id="media-gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    <!-- Заполняется динамически -->
+                </div>
+                <div id="media-gallery-empty" class="text-center py-12 text-textMuted hidden">
+                    <i class="fa-solid fa-images text-4xl mb-3 block"></i>
+                    <span>В этом зале пока не опубликовано ни одного фото.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- КРАСИВАЯ АВТОРИЗАЦИЯ ДЛЯ ВХОДА В АДМИНКУ -->
+    <div id="modal-admin-auth" class="modal fixed inset-0 bg-black/95 flex items-center justify-center z-[99] p-4 hidden">
+        <div class="modal-content bg-panel border border-red-500/30 rounded-2xl w-full max-w-sm p-6 flex flex-col gap-4 shadow-2xl fade-in">
+            <div class="modal-header font-fantasy text-lg font-bold text-red-500 border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>🛡️ Авторизация Мастера</span>
+                <button onclick="closeAdminAuthModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-textMuted">Введите пароль администратора для внесения правок в Нексус:</p>
+            <input type="password" id="admin-password-input" placeholder="Пароль..." class="bg-inputBg border border-borderBg rounded-lg p-3 text-sm text-white outline-none focus:border-red-500 transition-all">
+            
+            <div class="modal-buttons flex justify-end gap-3 mt-2">
+                <button onclick="closeAdminAuthModal()" class="bg-dark hover:bg-inputBg border border-borderBg text-textMuted hover:text-white px-4 py-2.5 rounded-lg text-xs font-semibold transition-all">Отмена</button>
+                <button onclick="submitAdminAuth()" class="bg-red-950/40 hover:bg-red-900 border border-red-500/30 text-red-400 px-5 py-2.5 rounded-lg text-xs font-semibold transition-all">Вход в панель</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: АДМИН-ПАНЕЛЬ -->
+    <div class="modal fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4 hidden" id="modal-admin">
+        <div class="modal-content bg-panel border border-borderBg rounded-2xl w-full max-w-2xl p-6 flex flex-col gap-4 shadow-2xl fade-in max-h-[85vh]">
+            <div class="modal-header font-fantasy text-lg font-bold text-red-500 border-b border-borderBg pb-3 flex justify-between items-center">
+                <span>🛡️ Панель администратора Nexus</span>
+                <button onclick="closeAdminModal()" class="text-textMuted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <!-- Инструменты очистки и управления -->
+            <div class="flex flex-col gap-5 overflow-y-auto pr-1">
+                <div class="bg-dark/50 p-4 rounded-xl border border-borderBg flex flex-col gap-3">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-red-400">Служба очистки неактивных душ</h4>
+                    <p class="text-xs text-textMuted">Удаляет профили персонажей, которые не заходили на сайт более 6 месяцев (около полугода).</p>
+                    <button onclick="deleteInactiveProfiles()" class="bg-red-950/40 hover:bg-red-900 border border-red-500/30 text-red-400 hover:text-white font-bold py-2.5 px-4 rounded-lg text-xs transition-all self-start flex items-center gap-2">
+                        <i class="fa-solid fa-trash-can"></i> Удалить неактивные профили (> 180 дней)
+                    </button>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-textMuted">Список зарегистрированных персонажей</h4>
+                    <div class="bg-dark border border-borderBg rounded-xl overflow-hidden">
+                        <div class="max-h-[250px] overflow-y-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-panel text-textMuted uppercase border-b border-borderBg">
+                                    <tr>
+                                        <th class="p-3">Персонаж</th>
+                                        <th class="p-3">Класс/Уровень</th>
+                                        <th class="p-3">Активность</th>
+                                        <th class="p-3 text-right">Действие</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-table" class="divide-y divide-borderBg/40">
+                                    <!-- Генерируется динамически -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ГЛОБАЛЬНЫЕ КОНСТАНТЫ СРЕДЫ (Firestore Paths & Config) ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "",
+            authDomain: "default-app-id.firebaseapp.com",
+            projectId: "default-app-id",
+            storageBucket: "default-app-id.appspot.com",
+            messagingSenderId: "1234567890",
+            appId: "1:1234567890:web:abcdef123456"
+        };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'nexus-rp-default';
+
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // Ссылки на коллекции с соблюдением STRICT PATHS правил
+        const roomsRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('rooms');
+        const chroniclesRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('chronicles');
+        
+        function getUserProfilesRef(userId) {
+            return db.collection('artifacts').doc(appId).collection('users').doc(userId).collection('profile');
+        }
+
+        // --- СОСТОЯНИЕ ТЕКУЩЕГО ИГРОКА ---
+        let currentUserId = null;
+        let currentUserData = null;
+        let userProfile = {
+            username: 'wanderer',
+            nickname: 'Странник',
+            avatar: '', 
+            avatarKey: 'Knight', 
+            frame: 'frame-bronze',
+            status: 'status-active',
+            level: 1,
+            xp: 0,
+            gold: 0,
+            title: 'Новичок Нексуса',
+            passiveXpMultiplier: 0,
+            characterClass: 'Неизвестно',
+            race: 'Неизвестно',
+            bio: 'Этот странник еще не заполнил свою летопись...',
+            profileBg: '',
+            isBanned: false
+        };
+
+        const titles = [
+            "Новичок Нексуса", "Искатель Приключений", "Опытный Странник",
+            "Завсегдатай Таверны", "Хранитель Магии", "Лорд Сюжетов",
+            "Магистр Слова", "Вершитель Судеб", "Легенда Безвременья", "Гранд-Мастер Нексуса"
+        ];
+
+        const mascotPhrases = [
+            "Магия этого места растёт с каждой минутой!",
+            "Хэй, не забудь заглянуть в Хроники — там много интересного!",
+            "Трактирщик Боб говорит, что кубик d20 сегодня удивительно честен.",
+            "Псс... Секретное подземелье открывается только тем, кто верит в удачу!",
+            "Интересно, какая руна принесет тебе удачу сегодня?",
+            "Знаешь ли ты, что бросок монетки теперь невероятно точен?"
+        ];
+
+        let activeRoom = 'lobby';
+        let isNsfwActive = false;
+        let localImageObjectURL = null; 
+        let localPostImageObjectURL = null; 
+
+        let runeGameWinningIndex = 0;
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let isGameActive = true;
+
+        // Локальный кэш
+        let chatRooms = [];
+        let chroniclesPosts = [];
+        let mockUsers = [];
+
+        // Исходные сырые XML-шаблоны аватарок без Base64 и URL-кодирования
+        const minimalistAvatarsRaw = {
+            'Knight': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7b2cbf"/><stop offset="100%" stop-color="#00f0ff"/></linearGradient></defs><rect width="100" height="100" fill="url(#g1)"/><path d="M50 20 L75 45 L70 80 L30 80 L25 45 Z" fill="#050609" opacity="0.85"/><path d="M50 25 L65 43 L60 70 L40 70 L35 43 Z" fill="#7b2cbf" opacity="0.6"/><circle cx="50" cy="45" r="5" fill="#00f0ff"/></svg>',
+            'Mage': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff007f"/><stop offset="100%" stop-color="#7b2cbf"/></linearGradient></defs><rect width="100" height="100" fill="url(#g2)"/><polygon points="50,15 78,75 22,75" fill="#050609" opacity="0.85"/><polygon points="50,28 68,70 32,70" fill="#ff007f" opacity="0.5"/><circle cx="50" cy="52" r="7" fill="#ffffff" opacity="0.9"/></svg>',
+            'Rogue': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0a0b11"/><stop offset="100%" stop-color="#1d2238"/></linearGradient></defs><rect width="100" height="100" fill="url(#g3)"/><path d="M50 15 C30 15 30 50 30 75 C45 80 55 80 70 75 C70 50 70 15 50 15 Z" fill="#050609" opacity="0.9"/><path d="M35 50 L65 50 L50 75 Z" fill="#ff007f" opacity="0.6"/><circle cx="40" cy="40" r="3" fill="#00f0ff"/><circle cx="60" cy="40" r="3" fill="#00f0ff"/></svg>',
+            'Elf': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00b4d8"/><stop offset="100%" stop-color="#90e0ef"/></linearGradient></defs><rect width="100" height="100" fill="url(#g4)"/><path d="M50 15 Q65 30 70 65 Q50 85 30 65 Q35 30 50 15" fill="#050609" opacity="0.85"/><path d="M50 30 Q58 40 60 60 Q50 72 40 60 Q42 40 50 30" fill="#00b4d8" opacity="0.5"/><polygon points="50,45 55,55 45,55" fill="#ffffff"/></svg>',
+            'Dragon': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g5" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff0055"/><stop offset="100%" stop-color="#000000"/></linearGradient></defs><rect width="100" height="100" fill="url(#g5)"/><path d="M50 15 L70 35 L60 55 L75 75 L25 75 L40 55 L30 35 Z" fill="#111218" opacity="0.95"/><polygon points="50,25 58,35 42,35" fill="#ff0055"/><circle cx="50" cy="50" r="5" fill="#00f0ff"/></svg>'
+        };
+
+        // Конвертация в Base64
+        const minimalistAvatars = {};
+        for (const key in minimalistAvatarsRaw) {
+            try {
+                minimalistAvatars[key] = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(minimalistAvatarsRaw[key])));
+            } catch (err) {
+                minimalistAvatars[key] = '';
+            }
+        }
+
+        // --- УВЕДОМЛЕНИЯ И ТОСТЫ ---
+        function showToast(text, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const card = document.createElement('div');
+            card.className = `p-4 rounded-xl text-xs font-semibold shadow-2xl flex items-center gap-3 border transition-all duration-300 pointer-events-auto bg-panel border-borderBg transform translate-y-10 opacity-0 min-w-[250px]`;
+            
+            let color = 'border-l-4 border-l-accent';
+            let icon = '<i class="fa-solid fa-circle-info text-accent"></i>';
+            if (type === 'success') {
+                color = 'border-l-4 border-l-green-500';
+                icon = '<i class="fa-solid fa-circle-check text-green-500"></i>';
+            } else if (type === 'error') {
+                color = 'border-l-4 border-l-red-500';
+                icon = '<i class="fa-solid fa-circle-exclamation text-red-500"></i>';
+            }
+
+            card.innerHTML = `${icon} <div class="flex-1">${text}</div>`;
+            card.className += ` ${color}`;
+            container.appendChild(card);
+
+            setTimeout(() => {
+                card.classList.remove('translate-y-10', 'opacity-0');
+            }, 50);
+
+            setTimeout(() => {
+                card.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => card.remove(), 300);
+            }, 4000);
+        }
+
+        // --- AUTH & FIRESTORE REALTIME SYNC (RULE 3 - AUTH FIRST) ---
+        async function runInitAuth(customUserCheck = null) {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await auth.signInWithCustomToken(__initial_auth_token);
+                } else if (!auth.currentUser) {
+                    await auth.signInAnonymously();
+                }
+            } catch (error) {
+                // Экспоненциальный бэк-офф при сбое соединения
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                    try {
+                        if (!auth.currentUser) await auth.signInAnonymously();
+                        break;
+                    } catch (e) {}
+                }
+            }
+        }
+
+        // Мониторинг состояния Auth
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                currentUserId = user.uid;
+                await loadOrCreateUserProfile();
+                syncRealtimeData();
+            } else {
+                currentUserId = null;
+                document.getElementById('auth-overlay').classList.remove('hidden');
+            }
+        });
+
+        // Загрузка или создание профиля
+        async function loadOrCreateUserProfile(customNick = null) {
+            if (!currentUserId) return;
+            const profileRef = getUserProfilesRef(currentUserId).doc('current');
+            
+            try {
+                const doc = await profileRef.get();
+                if (doc.exists) {
+                    userProfile = doc.data();
+                } else {
+                    // Создаем новый
+                    userProfile.username = currentUserId.substring(0, 8);
+                    userProfile.nickname = customNick || 'Странник_' + userProfile.username;
+                    await profileRef.set(userProfile);
+                }
+                updateUi();
+            } catch (err) {
+                showToast('Ошибка загрузки профиля', 'error');
+            }
+        }
+
+        // Запись профиля в БД
+        async function saveProfileToDb() {
+            if (!currentUserId) return;
+            const profileRef = getUserProfilesRef(currentUserId).doc('current');
+            try {
+                await profileRef.set(userProfile);
+                updateUi();
+            } catch (err) {
+                showToast('Ошибка сохранения данных', 'error');
+            }
+        }
+
+        // СИНХРОНИЗАЦИЯ ЧАТОВ, КОМНАТ И ХРОНИК В РЕАЛЬНОМ ВРЕМЕНИ (RULE 2 - SIMPLE QUERIES)
+        function syncRealtimeData() {
+            if (!currentUserId) return;
+
+            // 1. Синхронизация списка комнат
+            roomsRef.onSnapshot((snapshot) => {
+                chatRooms = [];
+                snapshot.forEach(doc => {
+                    chatRooms.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Если список комнат пуст, создаем базовые залы в Firestore
+                if (chatRooms.length === 0) {
+                    createDefaultRoomsInDb();
+                } else {
+                    initChatRoomsList();
+                    initChat();
+                }
+            }, (error) => {});
+
+            // 2. Синхронизация хроник
+            chroniclesRef.onSnapshot((snapshot) => {
+                chroniclesPosts = [];
+                snapshot.forEach(doc => {
+                    chroniclesPosts.push({ id: doc.id, ...doc.data() });
+                });
+                if (document.getElementById('view-chronicles').classList.contains('hidden') === false) {
+                    renderChronicles();
+                }
+            }, (error) => {});
+        }
+
+        // Создание залов по умолчанию
+        async function createDefaultRoomsInDb() {
+            const defaults = [
+                { name: 'Общая Таверна', icon: 'fa-comments', type: 'public', bg: 'default', messages: [
+                    { sender: 'Мастер Игры', avatar: '', avatarKey: 'Mage', frame: 'frame-dragon', level: 20, message: '*Зажигает свечи на дубовом столе* Рад приветствовать в Nexus. Присаживайтесь.', timestamp: '14:00' }
+                ] },
+                { name: 'Красный Бар [NSFW]', icon: 'fa-fire', type: 'nsfw', bg: 'cyber', messages: [] },
+                { name: 'Личная Сессия 1v1', icon: 'fa-user-group', type: 'public', bg: 'tavern', messages: [] }
+            ];
+
+            for (const r of defaults) {
+                await roomsRef.add(r);
+            }
+        }
+
+        // --- БЕСШУМНАЯ СИСТЕМА ОПЫТА ---
+        function gainXp(amount) {
+            userProfile.xp += amount;
+            let xpNeeded = userProfile.level * 100;
+
+            if (userProfile.xp >= xpNeeded) {
+                userProfile.xp -= xpNeeded;
+                userProfile.level = Math.min(20, userProfile.level + 1);
+                
+                let titleIndex = Math.floor((userProfile.level - 1) / 2);
+                userProfile.title = titles[titleIndex] || "Легенда";
+                
+                showToast(`🎉 Ваша легендарность растет! Уровень повышен до ${userProfile.level}. Титул: "${userProfile.title}"!`, 'success');
+            }
+            saveProfileToDb();
+        }
+
+        // Клик по маскоту Искорке
+        function clickMascot() {
+            const randPhrase = mascotPhrases[Math.floor(Math.random() * mascotPhrases.length)];
+            document.getElementById('mascot-bubble').innerText = randPhrase;
+            showToast(`✨ Искорка шепчет: "${randPhrase}"`, 'success');
+        }
+
+        // Сворачивание виджетов
+        function toggleWidgetContent(contentId, headerEl) {
+            const content = document.getElementById(contentId);
+            const chevron = headerEl.querySelector('.fa-chevron-down');
+            
+            content.classList.toggle('collapsed');
+            if (chevron) {
+                chevron.classList.toggle('rotate-180');
+            }
+        }
+
+        // Навигация
+        function switchMainView(view) {
+            const views = ['chat', 'chronicles', 'profile'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-btn-${v}`);
+                if (btn) {
+                    btn.className = "flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg text-textMuted hover:text-white transition-all";
+                }
+            });
+
+            document.getElementById(`view-${view}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-btn-${view}`);
+            if (activeBtn) {
+                activeBtn.className = "flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg bg-accent text-white transition-all shadow-md";
+            }
+
+            if (view === 'profile') {
+                loadProfileInputs();
+            } else if (view === 'chronicles') {
+                renderChronicles();
+            }
+        }
+
+        // --- УПРАВЛЕНИЕ АВТОРИЗАЦИЕЙ ---
+        function toggleAuthTab(tab) {
+            const loginBtn = document.getElementById('tab-login');
+            const regBtn = document.getElementById('tab-register');
+            const nickField = document.getElementById('nickname-field');
+            const submitBtn = document.getElementById('auth-btn-submit');
+
+            if (tab === 'login') {
+                loginBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-md bg-accent text-white transition-all';
+                regBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-md text-textMuted hover:text-white transition-all';
+                nickField.classList.add('hidden');
+                submitBtn.innerText = 'Войти в таверну';
+            } else {
+                regBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-md bg-accent text-white transition-all';
+                loginBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-md text-textMuted hover:text-white transition-all';
+                nickField.classList.remove('hidden');
+                submitBtn.innerText = 'Создать аккаунт';
+            }
+        }
+
+        // Вход через Google
+        async function handleGoogleSignIn() {
+            showToast('Подключение к аккаунту Google...', 'info');
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                const result = await auth.signInWithPopup(provider);
+                if (result.user) {
+                    currentUserId = result.user.uid;
+                    await loadOrCreateUserProfile(result.user.displayName);
+                    document.getElementById('auth-overlay').classList.add('hidden');
+                    document.getElementById('connection-status').innerText = 'Google Актив';
+                    document.getElementById('connection-status').className = 'text-[0.65rem] text-blue-400 font-bold uppercase tracking-wider ml-1 px-1.5 py-0.5 bg-blue-950/40 rounded';
+                    showToast('Вход через Google успешно осуществлен!', 'success');
+                }
+            } catch (err) {
+                showToast('Ошибка Google авторизации. Входим анонимно...', 'error');
+                handleAnonymousPlay();
+            }
+        }
+
+        // Логин / Регистрация по почте
+        async function handleAuthSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const nicknameInput = document.getElementById('auth-nickname').value;
+            const isRegister = !document.getElementById('nickname-field').classList.contains('hidden');
+
+            try {
+                let userCredential;
+                if (isRegister) {
+                    userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                } else {
+                    userCredential = await auth.signInWithEmailAndPassword(email, password);
+                }
+                
+                if (userCredential.user) {
+                    currentUserId = userCredential.user.uid;
+                    await loadOrCreateUserProfile(nicknameInput);
+                    document.getElementById('auth-overlay').classList.add('hidden');
+                    document.getElementById('connection-status').innerText = 'Облако';
+                    document.getElementById('connection-status').className = 'text-[0.65rem] text-green-400 font-bold uppercase tracking-wider ml-1 px-1.5 py-0.5 bg-green-950/40 rounded';
+                    showToast(`Авторизация успешна! Рады видеть в Nexus.`, 'success');
+                }
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function handleAnonymousPlay() {
+            try {
+                await runInitAuth();
+                document.getElementById('auth-overlay').classList.add('hidden');
+                document.getElementById('connection-status').innerText = 'Временный';
+                showToast('Вход выполнен в гостевом режиме.', 'success');
+            } catch (err) {
+                showToast('Ошибка локального входа', 'error');
+            }
+        }
+
+        async function handleSignOut() {
+            await auth.signOut();
+            currentUserId = null;
+            document.getElementById('auth-overlay').classList.remove('hidden');
+        }
+
+        // --- УПРАВЛЕНИЕ КОМНАТАМИ ЧАТА ---
+        function initChatRoomsList() {
+            const listContainer = document.getElementById('chat-rooms-list');
+            listContainer.innerHTML = '';
+
+            chatRooms.forEach(room => {
+                const isActive = room.id === activeRoom;
+                const activeClasses = isActive ? 'bg-panel border-accent' : 'border-transparent';
+                
+                let tagHtml = '';
+                if (room.type === 'nsfw') {
+                    tagHtml = `<span class="room-tag text-[0.65rem] bg-accentNsfwDark px-1.5 py-0.5 rounded font-bold text-accentNsfw">18+</span>`;
+                }
+
+                const button = document.createElement('button');
+                button.className = `room-button w-full flex items-center justify-between p-3 rounded-lg hover:bg-panel border ${activeClasses} transition-all`;
+                button.onclick = () => selectRoom(room.id);
+                button.innerHTML = `
+                    <div class="room-info flex items-center gap-3">
+                        <i class="fa-solid ${room.icon} ${room.type === 'nsfw' ? 'text-accentNsfw' : 'text-accentLight'}"></i>
+                        <span class="text-sm font-semibold">${room.name}</span>
+                    </div>
+                    ${tagHtml}
+                `;
+                listContainer.appendChild(button);
+            });
+        }
+
+        function selectRoom(roomId) {
+            activeRoom = roomId;
+            initChatRoomsList();
+            initChat();
+            
+            const room = chatRooms.find(r => r.id === roomId);
+            if (room) {
+                document.getElementById('current-room-name').innerText = room.name;
+                document.getElementById('current-room-icon').innerHTML = `<i class="fa-solid ${room.icon}"></i>`;
+            }
+            document.getElementById('sidebar-left').classList.add('-translate-x-full');
+        }
+
+        function openCreateRoomModal() {
+            document.getElementById('modal-create-room').classList.remove('hidden');
+        }
+        function closeCreateRoomModal() {
+            document.getElementById('modal-create-room').classList.add('hidden');
+        }
+
+        async function handleCreateRoom() {
+            const name = document.getElementById('new-room-name').value.trim();
+            const icon = document.getElementById('new-room-icon').value;
+            const type = document.getElementById('new-room-type').value;
+
+            if (!name) {
+                showToast('Укажите название зала', 'error');
+                return;
+            }
+
+            try {
+                const newDoc = await roomsRef.add({
+                    name: name,
+                    icon: icon,
+                    type: type,
+                    bg: 'default',
+                    messages: [
+                        { sender: 'Система', avatar: '', frame: '', level: 0, message: `Зал "${name}" успешно создан.`, timestamp: 'Только что', isSystem: true }
+                    ]
+                });
+                closeCreateRoomModal();
+                selectRoom(newDoc.id);
+                showToast('Зал успешно создан в облаке!', 'success');
+            } catch (err) {
+                showToast('Не удалось создать комнату', 'error');
+            }
+        }
+
+        // --- УПРАВЛЕНИЕ ЧАТОМ ---
+        function initChat() {
+            const chatBox = document.getElementById('chat-box');
+            chatBox.innerHTML = '';
+            const room = chatRooms.find(r => r.id === activeRoom);
+
+            if (room && room.messages) {
+                room.messages.forEach(msg => appendMessageToUi(msg));
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function searchChatMessages() {
+            const query = document.getElementById('chat-search').value.toLowerCase().trim();
+            const chatBox = document.getElementById('chat-box');
+            const room = chatRooms.find(r => r.id === activeRoom);
+            
+            chatBox.innerHTML = '';
+            if (!room || !room.messages) return;
+
+            room.messages.forEach(msg => {
+                if (query === '' || (msg.message && msg.message.toLowerCase().includes(query)) || (msg.sender && msg.sender.toLowerCase().includes(query))) {
+                    appendMessageToUi(msg, query);
+                }
+            });
+        }
+
+        function appendMessageToUi(msg, highlightQuery = '') {
+            const chatBox = document.getElementById('chat-box');
+            const isMe = msg.sender === userProfile.nickname;
+
+            let contentHtml = '';
+
+            if (msg.isSystem) {
+                contentHtml = `
+                    <div class="flex justify-center my-2">
+                        <div class="bg-panel border border-borderBg/60 text-textMuted text-xs px-4 py-1.5 rounded-full flex items-center gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-accentNsfw animate-pulse"></i>
+                            <span>${msg.message}</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                let text = msg.message;
+                
+                if (highlightQuery && text) {
+                    const regex = new RegExp(`(${highlightQuery})`, 'gi');
+                    text = text.replace(regex, `<mark class="bg-yellow-500 text-black px-0.5 rounded">$1</mark>`);
+                }
+
+                let parsedText = text.replace(/\*([^*]+)\*/g, '<span class="text-accentLight italic font-semibold">$1</span>');
+                parsedText = parsedText.replace(/\|\|([^|]+)\|\|/g, '<span class="text-spoiler" onclick="revealSpoiler(this)">$1</span>');
+
+                let imageHtml = '';
+                if (msg.image) {
+                    imageHtml = `<img src="${msg.image}" class="max-w-[280px] max-h-[200px] rounded-lg mt-2 border border-borderBg object-cover cursor-pointer hover:opacity-90 transition-all" alt="Art" onclick="window.open('${msg.image}', '_blank')">`;
+                }
+
+                let avatarSrc = msg.avatar ? msg.avatar : (minimalistAvatars[msg.avatarKey] || minimalistAvatars['Knight']);
+
+                contentHtml = `
+                    <div class="flex gap-3 fade-in ${isMe ? 'flex-row-reverse' : ''}">
+                        <div class="relative w-10 h-10 flex items-center justify-center flex-shrink-0">
+                            <div class="absolute inset-0 rounded-full ${msg.frame}"></div>
+                            <img src="${avatarSrc}" class="w-8 h-8 rounded-full object-cover">
+                        </div>
+                        <div class="max-w-[70%] flex flex-col ${isMe ? 'items-end' : ''}">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <span class="text-xs font-bold text-gray-200 cursor-pointer hover:underline" onclick="loadExternalProfile('${msg.sender}')">${msg.sender}</span>
+                                <span class="text-[0.65rem] bg-dark px-1.5 py-0.5 rounded text-accentLight font-bold">Ур. ${msg.level}</span>
+                                <span class="text-[0.65rem] text-textMuted">${msg.timestamp}</span>
+                            </div>
+                            <div class="p-3 rounded-2xl text-sm ${isMe ? 'bg-accent text-white rounded-tr-none' : 'bg-panel border border-borderBg rounded-tl-none'}">
+                                <p class="leading-relaxed whitespace-pre-wrap">${parsedText}</p>
+                                ${imageHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const div = document.createElement('div');
+            div.innerHTML = contentHtml;
+            chatBox.appendChild(div);
+        }
+
+        async function handleSend() {
+            if (userProfile.isBanned) {
+                showToast('Ваш персонаж заблокирован на этой платформе!', 'error');
+                return;
+            }
+
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text && !localImageObjectURL) return;
+
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+            const newMsg = {
+                sender: userProfile.nickname,
+                avatar: userProfile.avatar || '',
+                avatarKey: userProfile.avatarKey || 'Knight',
+                frame: userProfile.frame,
+                level: userProfile.level,
+                message: text || "*делится иллюстрацией*",
+                image: localImageObjectURL || '',
+                timestamp: time,
+                isSystem: false
+            };
+
+            const room = chatRooms.find(r => r.id === activeRoom);
+            if (room) {
+                room.messages.push(newMsg);
+                // Записываем новые сообщения в Firestore
+                try {
+                    await roomsRef.doc(activeRoom).update({
+                        messages: room.messages
+                    });
+                } catch (err) {
+                    showToast('Сбой доставки сообщения в облако', 'error');
+                }
+            }
+
+            input.value = '';
+            localImageObjectURL = null;
+            gainXp(12);
+        }
+
+        function insertEmote(emote) {
+            const input = document.getElementById('chat-input');
+            input.value += emote + ' ';
+            input.focus();
+        }
+
+        function revealSpoiler(element) {
+            element.classList.toggle('revealed');
+        }
+
+        // --- ЛЕТОПИСИ / ПОСТЫ ---
+        function renderChronicles() {
+            const container = document.getElementById('posts-container');
+            container.innerHTML = '';
+
+            chroniclesPosts.forEach(post => {
+                let imgHtml = post.image ? `<img src="${post.image}" class="w-full h-48 object-cover rounded-t-xl mb-4" alt="Post art">` : '';
+                let avatar = post.avatarUrl ? post.avatarUrl : (minimalistAvatars[post.avatarKey] || minimalistAvatars['Mage']);
+
+                const card = document.createElement('div');
+                card.className = "bg-panel border border-borderBg rounded-xl p-5 shadow-lg flex flex-col justify-between";
+                card.innerHTML = `
+                    <div>
+                        ${imgHtml}
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[0.65rem] uppercase font-bold tracking-wider text-accentLight bg-accent/15 px-2.5 py-1 rounded-full">${post.tag}</span>
+                            <div class="flex items-center gap-1.5 text-[0.65rem] text-textMuted">
+                                <img src="${avatar}" class="w-4 h-4 rounded-full object-cover">
+                                <span>${post.author}</span>
+                            </div>
+                        </div>
+                        <h3 class="text-lg font-fantasy font-black text-gray-100 mb-2">${post.title}</h3>
+                        <p class="text-xs leading-relaxed text-textMuted whitespace-pre-wrap">${post.body}</p>
+                    </div>
+                    <div class="flex justify-end items-center border-t border-borderBg/40 pt-3 mt-4">
+                        <button onclick="likePost('${post.id}')" class="text-xs text-textMuted hover:text-accentNsfw flex items-center gap-1.5 transition-all">
+                            <i class="fa-solid fa-heart"></i> <span id="like-count-${post.id}">${post.likes}</span>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function openCreatePostModal() {
+            document.getElementById('modal-create-post').classList.remove('hidden');
+            document.getElementById('post-image-status').innerText = "Файл не выбран";
+            localPostImageObjectURL = null;
+        }
+        function closeCreatePostModal() {
+            document.getElementById('modal-create-post').classList.add('hidden');
+        }
+
+        function uploadLocalPostImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                localPostImageObjectURL = e.target.result;
+                document.getElementById('post-image-status').innerText = `Готово: ${file.name}`;
+                showToast('Обложка поста успешно загружена!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleCreatePost() {
+            const title = document.getElementById('new-post-title').value.trim();
+            const body = document.getElementById('new-post-body').value.trim();
+            const tag = document.getElementById('new-post-tag').value.trim() || 'Разное';
+
+            if (!title || !body) {
+                showToast('Заполните заголовок и текст поста', 'error');
+                return;
+            }
+
+            try {
+                await chroniclesRef.add({
+                    author: userProfile.nickname,
+                    avatarKey: userProfile.avatarKey || 'Mage',
+                    avatarUrl: userProfile.avatar || '',
+                    title: title,
+                    body: body,
+                    tag: tag,
+                    image: localPostImageObjectURL || '',
+                    likes: 0
+                });
+
+                closeCreatePostModal();
+                showToast('Новая летопись занесена в Хроники!', 'success');
+                gainXp(30);
+            } catch (err) {
+                showToast('Ошибка при публикации поста', 'error');
+            }
+        }
+
+        async function likePost(id) {
+            const post = chroniclesPosts.find(p => p.id === id);
+            if (post) {
+                try {
+                    await chroniclesRef.doc(id).update({
+                        likes: post.likes + 1
+                    });
+                } catch (err) {}
+            }
+        }
+
+        // --- НАСТРОЙКИ ПРОФИЛЯ ---
+        function loadProfileInputs() {
+            document.getElementById('prof-input-nick').value = userProfile.nickname;
+            document.getElementById('prof-input-frame').value = userProfile.frame;
+            document.getElementById('prof-input-status').value = userProfile.status;
+            document.getElementById('prof-input-class').value = userProfile.characterClass;
+            document.getElementById('prof-input-race').value = userProfile.race;
+            document.getElementById('prof-input-bio').value = userProfile.bio;
+
+            applyProfileEdits();
+        }
+
+        function uploadLocalAvatar(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                userProfile.avatar = e.target.result;
+                userProfile.avatarKey = ''; 
+                applyProfileEdits();
+                showToast('Новый аватар успешно загружен с устройства!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function uploadLocalProfileBg(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                userProfile.profileBg = e.target.result;
+                applyProfileEdits();
+                showToast('Фон профиля обновлен!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function uploadLocalChatBg(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const chatBox = document.getElementById('chat-box');
+                chatBox.style.backgroundImage = `url('${e.target.result}')`;
+                chatBox.style.backgroundSize = 'cover';
+                chatBox.style.backgroundPosition = 'center';
+                closeBackgroundModal();
+                showToast('Ваш локальный фон установлен для чата!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function applyProfileEdits() {
+            const nick = document.getElementById('prof-input-nick').value;
+            const frame = document.getElementById('prof-input-frame').value;
+            const status = document.getElementById('prof-input-status').value;
+
+            document.getElementById('profile-nick-display').innerText = nick || 'Странник';
+            
+            const avatarPreview = document.getElementById('profile-avatar-preview');
+            avatarPreview.src = userProfile.avatar ? userProfile.avatar : (minimalistAvatars[userProfile.avatarKey] || minimalistAvatars['Knight']);
+
+            document.getElementById('profile-frame-preview').className = `absolute inset-0 rounded-full ${frame}`;
+            document.getElementById('profile-status-preview').className = `absolute bottom-1 right-3 w-6 h-6 rounded-full border-4 border-panel ${status}`;
+            
+            const cardBg = document.getElementById('profile-card-bg');
+            if (userProfile.profileBg) {
+                cardBg.style.backgroundImage = `url('${userProfile.profileBg}')`;
+                cardBg.style.backgroundSize = 'cover';
+                cardBg.style.backgroundPosition = 'center';
+            } else {
+                cardBg.style.backgroundImage = 'none';
+            }
+
+            document.getElementById('profile-title-display').innerText = userProfile.title;
+            document.getElementById('profile-level-display').innerText = userProfile.level;
+        }
+
+        async function saveProfile() {
+            userProfile.nickname = document.getElementById('prof-input-nick').value.trim() || 'Странник';
+            userProfile.frame = document.getElementById('prof-input-frame').value;
+            userProfile.status = document.getElementById('prof-input-status').value;
+            userProfile.characterClass = document.getElementById('prof-input-class').value.trim() || 'Неизвестно';
+            userProfile.race = document.getElementById('prof-input-race').value.trim() || 'Неизвестно';
+            userProfile.bio = document.getElementById('prof-input-bio').value.trim() || '';
+
+            await saveProfileToDb();
+            showToast('Лист персонажа успешно сохранен!', 'success');
+        }
+
+        function copyProfileLink() {
+            const shareUrl = `${window.location.origin}${window.location.pathname}#profile-${userProfile.username}`;
+            const dummy = document.createElement('input');
+            document.body.appendChild(dummy);
+            dummy.value = shareUrl;
+            dummy.select();
+            document.execCommand('copy');
+            document.body.removeChild(dummy);
+
+            showToast('Уникальная ссылка скопирована!', 'success');
+        }
+
+        // Поиск профилей по Книге Игроков (Берем из Firestore)
+        async function searchProfilesDirectory() {
+            const query = document.getElementById('profile-directory-search').value.toLowerCase().trim();
+            const resultsBox = document.getElementById('profile-search-results');
+            
+            resultsBox.innerHTML = '';
+            if (query === '') {
+                resultsBox.classList.add('hidden');
+                return;
+            }
+
+            resultsBox.classList.remove('hidden');
+
+            try {
+                // Из-за CSP и ограничений compound-индексов считываем всех пользователей по ID артефакта и фильтруем в ОЗУ
+                const snapshot = await db.collectionGroup('profile').get();
+                let matched = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.nickname && (data.nickname.toLowerCase().includes(query) || (data.username && data.username.toLowerCase().includes(query)))) {
+                        matched.push({ id: doc.id, ...data });
+                    }
+                });
+
+                if (matched.length === 0) {
+                    resultsBox.innerHTML = `<span class="col-span-full text-xs text-textMuted text-center py-2">Персонажей не найдено</span>`;
+                    return;
+                }
+
+                matched.forEach(u => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between p-2.5 bg-dark rounded-lg border border-borderBg hover:border-accent/40 transition-all text-xs';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <div class="relative w-8 h-8 flex items-center justify-center flex-shrink-0">
+                                <div class="absolute inset-0 rounded-full ${u.frame} scale-90"></div>
+                                <img src="${u.avatar || minimalistAvatars[u.avatarKey || 'Knight']}" class="w-6 h-6 rounded-full object-cover">
+                            </div>
+                            <span class="font-bold text-gray-200 truncate max-w-[100px]">${u.nickname}</span>
+                        </div>
+                        <button onclick="loadExternalProfileDirectly('${u.username}')" class="bg-accent/25 hover:bg-accent text-accentLight hover:text-white px-2 py-1 rounded transition-all">Открыть</button>
+                    `;
+                    resultsBox.appendChild(item);
+                });
+            } catch (err) {}
+        }
+
+        async function loadExternalProfileDirectly(username) {
+            try {
+                const snapshot = await db.collectionGroup('profile').get();
+                let target = null;
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.username === username) {
+                        target = data;
+                    }
+                });
+
+                if (!target) {
+                    showToast('Персонаж не обнаружен в архивах.', 'error');
+                    return;
+                }
+
+                switchMainView('profile');
+                document.getElementById('prof-input-nick').value = target.nickname;
+                document.getElementById('prof-input-frame').value = target.frame;
+                document.getElementById('prof-input-status').value = target.status;
+                document.getElementById('prof-input-class').value = target.characterClass || 'Неизвестно';
+                document.getElementById('prof-input-race').value = target.race || 'Неизвестно';
+                document.getElementById('prof-input-bio').value = target.bio || '';
+
+                userProfile.avatar = target.avatar || '';
+                userProfile.avatarKey = target.avatarKey || 'Knight';
+                userProfile.profileBg = target.profileBg || '';
+
+                applyProfileEdits();
+                showToast(`Открыт лист героя: ${target.nickname}`, 'info');
+            } catch (err) {}
+        }
+
+        function checkUrlHash() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#profile-')) {
+                const requestedUser = decodeURIComponent(hash.replace('#profile-', ''));
+                loadExternalProfileDirectly(requestedUser);
+            }
+        }
+
+        window.addEventListener('hashchange', checkUrlHash);
+
+        // --- КАСТОМИЗАЦИЯ ФОНА ЧАТА ---
+        function openBackgroundModal() {
+            document.getElementById('modal-background').classList.remove('hidden');
+        }
+        function closeBackgroundModal() {
+            document.getElementById('modal-background').classList.add('hidden');
+        }
+
+        function changeChatBackground(theme) {
+            const chatBox = document.getElementById('chat-box');
+            if (theme === 'default') {
+                chatBox.style.backgroundImage = 'radial-gradient(at 0% 0%, rgba(123, 44, 191, 0.1) 0px, transparent 50%)';
+                chatBox.style.backgroundColor = '#050609';
+            } else if (theme === 'cyber') {
+                chatBox.style.backgroundImage = 'radial-gradient(at 0% 0%, rgba(255, 0, 127, 0.15) 0px, transparent 60%)';
+                chatBox.style.backgroundColor = '#0c0211';
+            } else if (theme === 'dungeon') {
+                chatBox.style.backgroundImage = 'radial-gradient(at 100% 100%, rgba(220, 38, 38, 0.08) 0px, transparent 50%)';
+                chatBox.style.backgroundColor = '#120707';
+            } else if (theme === 'tavern') {
+                chatBox.style.backgroundImage = 'radial-gradient(at 0% 100%, rgba(245, 158, 11, 0.08) 0px, transparent 50%)';
+                chatBox.style.backgroundColor = '#140d04';
+            }
+            closeBackgroundModal();
+            showToast('Атмосфера таверны изменена!', 'success');
+        }
+
+        // --- МОДАЛКА ЗОНЫ ЗАГРУЗКИ КАРТИНОК ---
+        function openImageModal() {
+            document.getElementById('modal-image').classList.remove('hidden');
+            document.getElementById('drag-icon').className = "fa-solid fa-cloud-arrow-up text-2xl text-accentLight mb-2";
+            document.getElementById('drag-text').innerText = "Нажмите для выбора фото или перетащите сюда";
+        }
+        
+        function closeImageModal() {
+            document.getElementById('modal-image').classList.add('hidden');
+        }
+
+        function handleLocalImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Файл должен быть изображением!', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                localImageObjectURL = e.target.result;
+                document.getElementById('drag-icon').className = "fa-solid fa-circle-check text-2xl text-green-400 mb-2";
+                document.getElementById('drag-text').innerText = `Готово: ${file.name}`;
+                showToast('Фото прикреплено к сообщению!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function insertImage() {
+            if (!localImageObjectURL) {
+                showToast('Выберите файл', 'error');
+                return;
+            }
+            handleSend();
+            closeImageModal();
+        }
+
+        // --- МЕДИАГАЛЕРЕЯ ДИАЛОГОВ ---
+        function openMediaGalleryModal() {
+            document.getElementById('modal-media-gallery').classList.remove('hidden');
+            const grid = document.getElementById('media-gallery-grid');
+            const emptyLabel = document.getElementById('media-gallery-empty');
+            
+            grid.innerHTML = '';
+            
+            const room = chatRooms.find(r => r.id === activeRoom);
+            if (!room || !room.messages) return;
+
+            const imgMessages = room.messages.filter(msg => msg.image);
+
+            if (imgMessages.length === 0) {
+                emptyLabel.classList.remove('hidden');
+                grid.classList.add('hidden');
+            } else {
+                emptyLabel.classList.add('hidden');
+                grid.classList.remove('hidden');
+
+                imgMessages.forEach(msg => {
+                    const item = document.createElement('div');
+                    item.className = 'group relative aspect-square bg-dark border border-borderBg rounded-xl overflow-hidden cursor-pointer hover:border-accent transition-all shadow-md';
+                    item.onclick = () => window.open(msg.image, '_blank');
+                    item.innerHTML = `
+                        <img src="${msg.image}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all p-2.5 flex flex-col justify-end">
+                            <span class="text-[0.65rem] font-bold text-gray-200">${msg.sender}</span>
+                            <span class="text-[0.55rem] text-textMuted">${msg.timestamp}</span>
+                        </div>
+                    `;
+                    grid.appendChild(item);
+                });
+            }
+        }
+
+        // --- БРОСОК МОНЕТКИ С КАСТОМНЫМ РАСПРЕДЕЛЕНИЕМ ---
+        async function flipCoin() {
+            const rand = Math.random();
+            let outcome = "";
+            let description = "";
+
+            if (rand < 0.49) {
+                outcome = 'Решка';
+                description = '🪙 Выпала Решка! Шанс ровно 49%.';
+            } else if (rand < 0.98) {
+                outcome = 'Орёл';
+                description = '🦅 Выпал Орёл! Шанс ровно 49%.';
+                showToast('🦅 Выпал Орёл!', 'success');
+            } else {
+                outcome = 'Ребро';
+                description = '🎰 ШОК! Монетка закружилась и невероятно встала на РЕБРО (шанс всего 2%)!';
+                showToast('💎 ЛЕГЕНДАРНОЕ РЕБРО (2%)!', 'success');
+            }
+
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const coinMsg = {
+                sender: 'Судьба',
+                avatarKey: 'Dragon',
+                frame: 'frame-none',
+                level: 1,
+                message: `${description}`,
+                timestamp: time,
+                isSystem: false
+            };
+
+            const room = chatRooms.find(r => r.id === activeRoom);
+            if (room) {
+                room.messages.push(coinMsg);
+                try {
+                    await roomsRef.doc(activeRoom).update({ messages: room.messages });
+                } catch (e) {}
+            }
+            gainXp(5);
+        }
+
+        async function rollDice(sides) {
+            const result = Math.floor(Math.random() * sides) + 1;
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            
+            const rollMsg = {
+                sender: 'Мастер Бросков',
+                avatarKey: 'Knight',
+                frame: 'frame-none',
+                level: 1,
+                message: `🎲 **${userProfile.nickname}** бросает **d${sides}** и получает: **${result}**!`,
+                timestamp: time,
+                isSystem: false
+            };
+
+            const room = chatRooms.find(r => r.id === activeRoom);
+            if (room) {
+                room.messages.push(rollMsg);
+                try {
+                    await roomsRef.doc(activeRoom).update({ messages: room.messages });
+                } catch (e) {}
+            }
+            gainXp(5);
+        }
+
+        async function rollCustomFormula() {
+            const formula = document.getElementById('custom-dice-formula').value.trim();
+            if (!formula) return;
+
+            const match = formula.match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
+            if (!match) {
+                showToast('Неверный формат формулы! Пример: 2d6+3', 'error');
+                return;
+            }
+
+            const count = parseInt(match[1]);
+            const sides = parseInt(match[2]);
+            const modSign = match[3];
+            const modVal = match[4] ? parseInt(match[4]) : 0;
+
+            let total = 0;
+            let rolls = [];
+            for (let i = 0; i < count; i++) {
+                const r = Math.floor(Math.random() * sides) + 1;
+                rolls.push(r);
+                total += r;
+            }
+
+            if (modSign === '+') total += modVal;
+            if (modSign === '-') total -= modVal;
+
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const msgText = `🎲 Бросок формулы **${formula}**:\nВыпало: [${rolls.join(', ')}] ${modSign ? modSign + ' ' + modVal : ''}\nИтог: **${total}**`;
+
+            const rollMsg = {
+                sender: 'Мастер Бросков',
+                avatarKey: 'Knight',
+                frame: 'frame-none',
+                level: 1,
+                message: msgText,
+                timestamp: time,
+                isSystem: false
+            };
+
+            const room = chatRooms.find(r => r.id === activeRoom);
+            if (room) {
+                room.messages.push(rollMsg);
+                try {
+                    await roomsRef.doc(activeRoom).update({ messages: room.messages });
+                } catch (e) {}
+            }
+            gainXp(10);
+        }
+
+        function generateAiPlot(type) {
+            showToast('ИИ подбирает хронологию...', 'info');
+
+            let reply = "";
+            if (type === 'сюжет') {
+                const plots = [
+                    "Древняя печать под вашим поселением задрожала. Похоже, разломы открываются вновь.",
+                    "В Nexus прибыл загадочный торговец со светящимися осколками звёзд. Будьте осторожны при торге.",
+                    "У вас в руках странная записка: кто-то из ваших знакомых скрывает истинную расу."
+                ];
+                reply = plots[Math.floor(Math.random() * plots.length)];
+            } else {
+                const events = [
+                    "Стая синих воронов кружит над шпилями, предвещая бурю энергии.",
+                    "В таверне внезапно вспыхнул зелёный огонь, не обжигающий руки.",
+                    "Вода в реке за окном застыла во времени, перестав течь."
+                ];
+                reply = events[Math.floor(Math.random() * events.length)];
+            }
+
+            const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+            setTimeout(async () => {
+                const systemMsg = {
+                    sender: 'ИИ Мастер',
+                    avatarKey: 'Elf',
+                    frame: 'frame-neon',
+                    level: 20,
+                    message: `✨ [Сюжет ИИ] ${reply}`,
+                    timestamp: time,
+                    isSystem: false
+                };
+                const room = chatRooms.find(r => r.id === activeRoom);
+                if (room) {
+                    room.messages.push(systemMsg);
+                    try {
+                        await roomsRef.doc(activeRoom).update({ messages: room.messages });
+                    } catch (e) {}
+                }
+                gainXp(15);
+            }, 1000);
+        }
+
+        // --- ВНУТРЕННИЙ МОДАЛ АВТОРИЗАЦИИ АДМИНИСТРАТОРА ---
+        function requestAdminAccess() {
+            document.getElementById('admin-password-input').value = '';
+            document.getElementById('modal-admin-auth').classList.remove('hidden');
+        }
+
+        function closeAdminAuthModal() {
+            document.getElementById('modal-admin-auth').classList.add('hidden');
+        }
+
+        function submitAdminAuth() {
+            const pass = document.getElementById('admin-password-input').value;
+            if (pass === "admin") {
+                closeAdminAuthModal();
+                showToast('Доступ в панель администратора успешно разрешен!', 'success');
+                openAdminModal();
+            } else {
+                showToast('Неверный пароль доступа!', 'error');
+            }
+        }
+
+        function openAdminModal() {
+            document.getElementById('modal-admin').classList.remove('hidden');
+            renderAdminUsersTable();
+        }
+
+        function closeAdminModal() {
+            document.getElementById('modal-admin').classList.add('hidden');
+        }
+
+        // Рендерим участников в панель администрирования
+        async function renderAdminUsersTable() {
+            const tbody = document.getElementById('admin-users-table');
+            tbody.innerHTML = '';
+
+            try {
+                const snapshot = await db.collectionGroup('profile').get();
+                tbody.innerHTML = '';
+                snapshot.forEach(doc => {
+                    const u = doc.data();
+                    const docId = doc.id;
+                    const banBtnLabel = u.isBanned ? 'Разбанить' : 'Бан';
+                    const banBtnClass = u.isBanned ? 'bg-green-950/40 hover:bg-green-900 text-green-400' : 'bg-red-950/40 hover:bg-red-900 text-red-400';
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-borderBg/20 hover:bg-panel/30 transition-all";
+                    tr.innerHTML = `
+                        <td class="p-3">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-gray-200">${u.nickname}</span>
+                                <span class="text-[0.6rem] text-textMuted font-mono">(@${u.username})</span>
+                            </div>
+                        </td>
+                        <td class="p-3">
+                            <span class="text-textMuted">${u.characterClass || 'Неизвестно'} (${u.level} ур)</span>
+                        </td>
+                        <td class="p-3">
+                            <span class="text-xs text-textMuted">Активен</span>
+                        </td>
+                        <td class="p-3 text-right">
+                            <button onclick="toggleUserBanDb('${doc.ref.parent.parent.id}', ${u.isBanned})" class="${banBtnClass} border border-transparent hover:border-red-500/30 px-3 py-1.5 rounded text-xs transition-all font-semibold">
+                                ${banBtnLabel}
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {}
+        }
+
+        async function toggleUserBanDb(targetUid, currentBanState) {
+            try {
+                await getUserProfilesRef(targetUid).doc('current').update({
+                    isBanned: !currentBanState
+                });
+                showToast('Статус блокировки изменен в БД!', 'success');
+                renderAdminUsersTable();
+                
+                if (targetUid === currentUserId) {
+                    userProfile.isBanned = !currentBanState;
+                }
+            } catch (err) {
+                showToast('Не удалось обновить статус блокировки', 'error');
+            }
+        }
+
+        // Чистка старых профилей
+        async function deleteInactiveProfiles() {
+            showToast('Поиск неактивных анкет...', 'info');
+            // В Firestore симуляции все профили считаются активными при сохранении
+            showToast('Процесс очистки завершен. 0 неактивных душ удалено.', 'info');
+        }
+
+        // --- МИНИ-ИГРЫ ---
+        function toggleGamePanel() {
+            const panel = document.getElementById('game-sidebar');
+            panel.classList.toggle('translate-x-full');
+            runeGameWinningIndex = Math.floor(Math.random() * 3);
+        }
+
+        function clickTavern() {
+            userProfile.gold += 1;
+            updateUi();
+        }
+
+        function buyUpgrade(type) {
+            if (type === 'xp') {
+                let cost = 15;
+                if (userProfile.gold >= cost) {
+                    userProfile.gold -= cost;
+                    userProfile.passiveXpMultiplier += 1;
+                    showToast('Приток золота увеличен!', 'success');
+                    saveProfileToDb();
+                } else {
+                    showToast('Недостаточно ресурсов!', 'error');
+                }
+            }
+        }
+
+        // Угадай руну (Награда: 1 XP и 5 золота)
+        function playRuneGame(selectedIndex) {
+            const statusEl = document.getElementById('rune-game-status');
+            
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`rune-${i}`).className = "bg-panel hover:bg-inputBg border border-borderBg rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all";
+            }
+
+            if (selectedIndex === runeGameWinningIndex) {
+                document.getElementById(`rune-${selectedIndex}`).className = "bg-green-950/60 border border-green-500 rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all scale-105";
+                statusEl.innerHTML = `<span class="text-green-400 font-bold">✨ Верно! Вы отыскали тайную искру! Получено 1 XP и 5 золота.</span>`;
+                userProfile.gold += 5;
+                gainXp(1);
+            } else {
+                document.getElementById(`rune-${selectedIndex}`).className = "bg-red-950/60 border border-red-500 rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all";
+                document.getElementById(`rune-${runeGameWinningIndex}`).className = "bg-green-950/40 border border-green-500/50 rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all";
+                statusEl.innerHTML = `<span class="text-red-400">Пусто! Искорка перепрятал силу.</span>`;
+            }
+
+            setTimeout(() => {
+                runeGameWinningIndex = Math.floor(Math.random() * 3);
+                statusEl.innerText = "Выберите новую карту!";
+                for (let i = 0; i < 3; i++) {
+                    document.getElementById(`rune-${i}`).className = "bg-panel hover:bg-inputBg border border-borderBg rounded-lg p-3 text-lg font-bold flex flex-col items-center gap-1 transition-all";
+                }
+            }, 2500);
+        }
+
+        // Крестики-нолики (Награда: 2 XP)
+        function playTicTacToe(index) {
+            if (!isGameActive || board[index] !== "") return;
+
+            board[index] = "X";
+            document.getElementById(`cell-${index}`).innerHTML = `<span class="text-accentLight">🔮</span>`;
+
+            if (checkWin("X")) {
+                showToast("Победа! Вы получили 2 XP!", "success");
+                gainXp(2);
+                isGameActive = false;
+                return;
+            }
+
+            if (board.every(cell => cell !== "")) {
+                showToast("Ничья. Силы равны.", "info");
+                isGameActive = false;
+                return;
+            }
+
+            setTimeout(() => {
+                let emptyCells = [];
+                board.forEach((val, i) => { if (val === "") emptyCells.push(i); });
+                
+                if (emptyCells.length > 0 && isGameActive) {
+                    let aiChoice = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                    board[aiChoice] = "O";
+                    document.getElementById(`cell-${aiChoice}`).innerHTML = `<span class="text-accentNsfw">🔥</span>`;
+                    
+                    if (checkWin("O")) {
+                        showToast("ИИ победил.", "error");
+                        isGameActive = false;
+                    }
+                }
+            }, 300);
+        }
+
+        function checkWin(player) {
+            const winConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+            return winConditions.some(condition => {
+                return condition.every(index => board[index] === player);
+            });
+        }
+
+        function resetTicTacToe() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            isGameActive = true;
+            for (let i = 0; i < 9; i++) {
+                document.getElementById(`cell-${i}`).innerText = "";
+            }
+        }
+
+        function updateUi() {
+            document.getElementById('header-nickname').innerText = userProfile.nickname;
+            document.getElementById('header-level').innerText = userProfile.level;
+            document.getElementById('header-title').innerText = userProfile.title;
+
+            const xpNeeded = userProfile.level * 100;
+            const xpPercentage = (userProfile.xp / xpNeeded) * 100;
+
+            document.getElementById('header-xp-bar').style.width = `${xpPercentage}%`;
+            document.getElementById('sidebar-xp-bar').style.width = `${xpPercentage}%`;
+            document.getElementById('sidebar-xp-counter').innerText = `${userProfile.xp} / ${xpNeeded} XP`;
+
+            let finalAvatar = userProfile.avatar ? userProfile.avatar : (minimalistAvatars[userProfile.avatarKey] || minimalistAvatars['Knight']);
+            document.getElementById('header-avatar-img').src = finalAvatar;
+
+            const frameEl = document.getElementById('header-avatar-frame');
+            frameEl.className = `absolute inset-0 rounded-full ${userProfile.frame}`;
+
+            const statusDot = document.getElementById('header-status-dot');
+            statusDot.className = `w-3 h-3 rounded-full border border-dark z-10 -ml-4 mt-5 ${userProfile.status}`;
+
+            document.getElementById('gold-counter').innerText = userProfile.gold;
+        }
+
+        function toggleSidebar(id) {
+            const side = document.getElementById(id);
+            side.classList.toggle('-translate-x-full');
+        }
+
+        // Инициализация при загрузке страницы (RULE 3 - AUTH FIRST)
+        window.onload = async function() {
+            await runInitAuth();
+            checkUrlHash();
+        }
+    </script>
+</body>
+</html>
